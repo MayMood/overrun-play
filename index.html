@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-512.png">
+<meta name="apple-mobile-web-app-title" content="Overrun!">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="robots" content="noindex, nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Overrun!</title>
+<meta name="claude:search" content="Overrun! is a territory-conquest score roguelike playable on a phone. You roll army dice to capture territories on a small generated hex map; long capture chains and whole regions multiply your Heat, and each banked turn scores points times Heat against a target. Between maps you buy generals, orders and special dice, and every third map is a boss. It also has a classic conquest mode on a small hex map, a 42-territory hex world map or a giant all-hex map, against one to three AI rivals with reinforcements, dice battles, fortify moves and card set trading. Coral, sand and deep teal war-map look.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--sea:#0d3b46;--sea2:#0a2f38;--ink:#f3ead7;--dark:#10181a;--sand:#e9d7a8;--me:#ff5a36;--me2:#ffb199;--gold:#ffc93c;--card:#173f49;--line:#0a2227;
+--sat:env(safe-area-inset-top);--sab:env(safe-area-inset-bottom)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--sea);color:var(--ink);font:17px/1.3 'Barlow Condensed',system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+button{font:inherit;color:inherit;cursor:pointer}
+#app{height:100%;display:flex;flex-direction:column;max-width:560px;margin:0 auto;padding:calc(var(--sat) + 6px) 10px calc(var(--sab) + 8px);gap:6px}
+#top{display:flex;align-items:center;gap:8px}
+#stage{font-weight:800;font-size:20px;line-height:1;flex:1}
+#stage small{display:block;font-weight:600;font-size:14px;opacity:.75}
+.pill{background:var(--gold);color:var(--dark);border-radius:8px;padding:3px 9px;font-weight:800;font-size:18px}
+.ib{width:38px;height:38px;border-radius:9px;border:2px solid var(--ink);background:transparent;font-weight:800;font-size:18px;padding:0;display:grid;place-items:center}
+#bar{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+.box{background:var(--card);border-radius:10px;padding:3px 10px;border-bottom:3px solid var(--line)}
+.box span{font-size:13px;font-weight:700;opacity:.7;letter-spacing:.02em}
+.box b{display:block;font-size:24px;font-weight:800;line-height:1.05}
+#tgt b{color:var(--me2)}
+#meter{height:5px;background:var(--sea2);border-radius:3px;overflow:hidden;margin-top:2px}#meter i{display:block;height:100%;width:0;background:var(--gold);transition:width .4s}
+#calc{display:flex;justify-content:center;align-items:center;gap:8px;font-weight:800;font-size:26px;min-height:36px}
+#calc .p,#calc .h{min-width:80px;text-align:center;border-radius:9px;padding:0 10px}
+#calc .p{background:var(--sand);color:var(--dark)}#calc .h{background:var(--me);color:#fff}
+#calc.flash .h{animation:pop .25s}
+#chain{font-size:15px;font-weight:700;opacity:.8;min-width:60px}
+#mapWrap{flex:1 1 auto;min-height:0;display:grid;place-items:center;position:relative}
+#map{width:min(100%,calc((100dvh - 330px)*0.93),540px);aspect-ratio:130/140;display:block;overflow:visible}
+#map .hx{stroke:none;transition:fill .3s}
+#map .edge{stroke:var(--line);stroke-width:1.1;stroke-linecap:round}
+#map .redge{stroke:var(--dark);stroke-width:2.2;stroke-linecap:round}
+#map .badge circle{stroke:var(--dark);stroke-width:1}
+#map .badge text{font:800 8px 'Barlow Condensed',sans-serif;text-anchor:middle;dominant-baseline:central;fill:var(--dark);pointer-events:none}
+#map .badge.mine circle{fill:var(--me)}#map .badge.mine text{fill:#fff}
+#map .badge.can circle{animation:pulse 1s infinite alternate}
+#map .badge.boss circle{fill:#1d1d1d;stroke:var(--gold);stroke-width:1.3}#map .badge.boss text{fill:var(--gold)}
+#map .badge.fog circle{fill:#5d6b6e}
+#map .cap{fill:var(--gold);stroke:var(--dark);stroke-width:.6}
+#map .terr{cursor:pointer}
+#map .hit{animation:flash .4s}
+#fight{position:absolute;left:50%;top:6px;transform:translateX(-50%);background:var(--dark);border:2px solid var(--sand);border-radius:12px;padding:6px 10px;display:flex;gap:10px;align-items:center;z-index:4;font-weight:800}
+#fight .side{display:flex;gap:4px}
+#fight .vs{font-size:14px;opacity:.7}
+.fd{width:30px;height:30px;border-radius:7px;display:grid;place-items:center;font-size:20px;font-weight:800;background:var(--ink);color:var(--dark)}
+.fd.def{background:#3c4b4f;color:var(--ink)}
+.fd.win{box-shadow:0 0 0 3px var(--gold)}.fd.lose{opacity:.35}
+.fd.roll{animation:roll .2s}
+#regions{display:flex;gap:5px;flex-wrap:wrap;justify-content:center;font-size:14px;font-weight:700;min-height:22px}
+#regions span{padding:1px 8px;border-radius:7px;color:var(--dark)}
+#regions span.done{outline:2px solid var(--me);outline-offset:-2px}
+#gens{display:flex;gap:5px;overflow-x:auto;min-height:30px;align-items:center;scrollbar-width:none}
+.gn{flex:none;background:var(--card);border:2px solid var(--sand);border-radius:8px;padding:2px 8px;font-size:15px;font-weight:700}
+.gn.or{border-style:dashed;border-color:var(--gold)}
+.gn.on{background:var(--me);border-color:var(--me);animation:pop .3s}
+#gens .empty{font-size:14px;opacity:.7}
+#hand{display:flex;gap:6px;justify-content:center;min-height:52px;align-items:center;flex-wrap:wrap}
+.die{width:46px;height:46px;border-radius:10px;background:var(--ink);color:var(--dark);font-weight:800;font-size:13px;display:grid;place-items:center;border:none;box-shadow:0 3px 0 var(--line);position:relative;padding:0;line-height:1}
+.die svg{width:30px;height:30px}
+.die.on{transform:translateY(-8px);box-shadow:0 0 0 3px var(--gold),0 6px 0 var(--line)}
+.die.gold{background:linear-gradient(160deg,#ffe38a,#e0a400)}
+.die.loaded{background:#ffd2c4}
+.die.blast{background:#ff8a5c}
+.die.iron{background:#9fb3b8}
+.die.lucky{background:#b9f0c9}
+.die.in{animation:deal .25s backwards}
+.die.gone{opacity:.2}
+#acts{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:6px}
+.btn{height:52px;border-radius:12px;border:none;background:var(--card);font-weight:800;font-size:20px;box-shadow:0 3px 0 var(--line);line-height:1;padding:0 4px}
+.btn small{display:block;font-size:13px;font-weight:600;opacity:.8}
+.btn.main{background:var(--me);color:#fff}
+.btn:disabled{opacity:.4}
+.btn:active{transform:translateY(2px)}
+#modal{position:fixed;inset:0;background:rgb(0 0 0/.6);display:none;place-items:center;padding:14px;z-index:20}
+#modal.show{display:grid}
+#card{background:var(--sea);border:3px solid var(--sand);border-radius:16px;width:min(100%,520px);max-height:calc(100% - 20px);overflow:auto;padding:16px;animation:pop .25s}
+#card h1{font-size:56px;font-weight:800;line-height:.95;margin:2px 0 8px;color:var(--me)}
+#card h2{font-size:34px;font-weight:800;line-height:1;margin:0 0 8px}
+#card p{margin:6px 0}
+#card .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}#card .row .btn{flex:1 1 140px}
+.shop{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.item{background:var(--card);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:3px;font-size:16px;line-height:1.15}
+.item b{font-size:19px}.item .tag{font-size:13px;opacity:.7;font-weight:700}
+.item button{margin-top:auto;height:42px;border-radius:9px;border:none;background:var(--me);color:#fff;font-weight:800;font-size:18px}
+.item button:disabled{background:#2b525b;color:var(--ink);opacity:.7}
+.item.sold{opacity:.45}
+.rules li{margin:5px 0}
+.mini{font-size:15px;opacity:.75}
+#toast{position:fixed;left:50%;top:calc(var(--sat) + 70px);transform:translateX(-50%);background:var(--sand);color:var(--dark);font-weight:700;padding:7px 14px;border-radius:10px;z-index:30;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
+#toast.show{opacity:1}
+.fx{position:absolute;pointer-events:none;font-weight:800;font-size:22px;color:var(--gold);text-shadow:0 2px 0 var(--dark);animation:rise .9s forwards;z-index:5;white-space:nowrap}
+.shk{animation:shake .4s}
+@keyframes pop{0%{transform:scale(.8)}60%{transform:scale(1.12)}100%{transform:scale(1)}}
+@keyframes deal{0%{transform:translateY(30px) rotate(20deg);opacity:0}}
+@keyframes roll{0%{transform:rotate(-90deg) scale(.6)}100%{transform:none}}
+@keyframes pulse{0%{stroke:var(--dark);stroke-width:1}100%{stroke:#fff;stroke-width:2.2}}
+@keyframes flash{0%{filter:brightness(2.2)}100%{filter:none}}
+@keyframes shake{0%,100%{transform:none}20%{transform:translateX(-7px)}40%{transform:translateX(7px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+@keyframes rise{0%{transform:translate(-50%,0) scale(.7);opacity:0}15%{opacity:1;transform:translate(-50%,-6px) scale(1.15)}100%{transform:translate(-50%,-50px);opacity:0}}
+#cbar{display:flex;gap:5px;flex-wrap:wrap}
+.pl{flex:1 1 0;background:var(--card);border-radius:9px;padding:3px 8px;border-bottom:3px solid var(--line);font-size:15px;line-height:1.1;display:flex;gap:6px;align-items:center;white-space:nowrap}
+.pl i{width:12px;height:12px;border-radius:50%;flex:none}
+.pl.cur{outline:2.5px solid var(--ink)}.pl.dead{opacity:.35;text-decoration:line-through}
+.pl b{font-size:17px}
+#cstat{text-align:center;font-weight:700;font-size:18px;min-height:26px;line-height:1.2}
+#cpanel{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;min-height:0}
+#cpanel .btn{flex:1 1 0;height:46px;font-size:18px}
+#cpanel .lbl{flex-basis:100%;text-align:center;font-weight:700;font-size:16px}
+#cacts{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:6px}
+#map .badge.sel circle{stroke:#fff;stroke-width:2.4}
+#map.big{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;touch-action:none;overflow:hidden}
+#map .sea{stroke:var(--sand);stroke-width:1.2;stroke-dasharray:3 2.5;opacity:.75;pointer-events:none}
+#map .badge text.nm{font:700 5px 'Barlow Condensed',sans-serif;fill:#fff;paint-order:stroke;stroke:var(--dark);stroke-width:1.4px;pointer-events:none}
+#zoom{position:absolute;right:2px;bottom:2px;display:flex;flex-direction:column;gap:6px;z-index:3}
+#zoom .ib{width:36px;height:36px;font-size:20px;background:var(--dark);opacity:.75}
+#map .badge.tg circle{stroke:#fff;stroke-width:1.6;stroke-dasharray:2 1.2}
+#map .badge.tg circle{animation:tgp .8s infinite alternate}
+@keyframes tgp{to{stroke-width:.4}}
+.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px}
+.modes .btn{height:auto;min-height:52px;padding:6px 4px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(max-height:700px){.die{width:40px;height:40px}.btn{height:46px}.box b{font-size:20px}#calc{font-size:22px;min-height:30px}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top"><div id="stage">Overrun!<small>Conquest roguelike</small></div><span class="pill" id="money">$4</span><button class="ib" id="mute" aria-label="Sound">♪</button><button class="ib" id="menu" aria-label="Menu">≡</button></div>
+  <div id="bar">
+    <div class="box" id="tgt"><span>Target</span><b id="target">0</b></div>
+    <div class="box"><span>Score</span><b id="score">0</b><div id="meter"><i></i></div></div>
+    <div class="box"><span>Turns</span><b id="turns">4</b></div>
+  </div>
+  <div id="cbar" hidden></div>
+  <div id="cstat" hidden></div>
+  <div id="calc"><span id="chain"></span><span class="p" id="cp">0</span><span>×</span><span class="h" id="ch">1</span><span style="min-width:60px"></span></div>
+  <div id="mapWrap"><svg id="map" viewBox="-2 -2 134 144"></svg><div id="zoom" hidden><button class="ib" id="zIn" aria-label="Zoom in">+</button><button class="ib" id="zOut" aria-label="Zoom out">−</button><button class="ib" id="zFit" aria-label="Whole map">⤢</button></div><div id="fight" hidden></div></div>
+  <div id="regions"></div>
+  <div id="cpanel" hidden></div>
+  <div id="gens"></div>
+  <div id="hand"></div>
+  <div id="acts">
+    <button class="btn main" id="bank">Bank turn<small id="bankL">score it</small></button>
+    <button class="btn" id="redep">Redeploy<small id="redL">2 left</small></button>
+    <button class="btn" id="orders">Orders<small id="ordL">0/2</small></button>
+  </div>
+  <div id="cacts" hidden>
+    <button class="btn main" id="cMain">End attack</button>
+    <button class="btn" id="cCards">Cards<small id="cCardsL">0</small></button>
+    <button class="btn" id="cStep">Place<small id="cStepL">+1</small></button>
+  </div>
+</div>
+<div id="modal"><div id="card"></div></div>
+<div id="toast"></div>
+<script>
+{
+const $=i=>document.getElementById(i);
+const R=Math.random,ri=n=>Math.floor(R()*n),pick=a=>a[ri(a.length)];
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=ri(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+// ---------- hex map ----------
+const COLS=7,ROWS=9,HR=10,HW=Math.sqrt(3)*HR;
+const hc=(c,r)=>({x:HW*(c+.5+(r%2?.5:0)),y:HR+r*1.5*HR});
+function nbrs(c,r){const o=r%2?[[1,0],[-1,0],[0,-1],[1,-1],[0,1],[1,1]]:[[1,0],[-1,0],[-1,-1],[0,-1],[-1,1],[0,1]];return o.map(([dc,dr])=>[c+dc,r+dr]).filter(([a,b])=>a>=0&&b>=0&&a<COLS&&b<ROWS)}
+const HID=(c,r)=>r*COLS+c;
+function corner(cx,cy,k){const a=Math.PI/180*(60*k-30);return[cx+HR*Math.cos(a),cy+HR*Math.sin(a)]}
+const REG_COL=['#c9b26b','#8fae7a','#b48a6a','#8a9cb8','#c48fa0'];
+const REG_NAME=['Dunes','Steppe','Badlands','Highlands','Marsh'];
+function genMap(nT,nR){
+  // seeds
+  const cells=[];for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)cells.push([c,r]);
+  const own=Array(COLS*ROWS).fill(-1);const seeds=[];
+  for(const md of [2.2,1.9,1.6,1.3])for(const [c,r] of shuffle(cells.slice())){if(seeds.length>=nT)break;if(seeds.every(([a,b])=>Math.hypot(a-c,(b-r)*.87)>=md)){own[HID(c,r)]=seeds.length;seeds.push([c,r])}}
+  const sz=seeds.map(()=>1);
+  while(own.includes(-1)){const order=seeds.map((_,i)=>i).sort((x,y)=>sz[x]-sz[y]||R()-.5);let grew=false;
+    for(const t of order){const fr=[];for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)if(own[HID(c,r)]<0&&nbrs(c,r).some(([x,y])=>own[HID(x,y)]===t))fr.push([c,r]);
+      if(fr.length){const [c,r]=pick(fr);own[HID(c,r)]=t;sz[t]++;grew=true;break}}
+    if(!grew)break}
+  const T=seeds.map((s,i)=>({id:i,hex:[],adj:new Set(),edge:false}));
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){const t=own[HID(c,r)];T[t].hex.push([c,r]);if(c===0||r===0||c===COLS-1||r===ROWS-1)T[t].edge=true;nbrs(c,r).forEach(([a,b])=>{const u=own[HID(a,b)];if(u!==t)T[t].adj.add(u)})}
+  T.forEach(t=>{t.adj=[...t.adj];let sx=0,sy=0;t.hex.forEach(([c,r])=>{const p=hc(c,r);sx+=p.x;sy+=p.y});sx/=t.hex.length;sy/=t.hex.length;
+    // badge on hex nearest centroid
+    let best=null,bd=1e9;t.hex.forEach(([c,r])=>{const p=hc(c,r),d=Math.hypot(p.x-sx,p.y-sy);if(d<bd){bd=d;best=p}});t.bx=best.x;t.by=best.y});
+  // regions by BFS over territories
+  const reg=Array(T.length).fill(-1);const rs=[];
+  for(const t of shuffle(T.slice())){if(rs.length>=nR)break;if(rs.every(s=>!T[s].adj.includes(t.id)&&Math.hypot(T[s].bx-t.bx,T[s].by-t.by)>40)){reg[t.id]=rs.length;rs.push(t.id)}}
+  while(rs.length<nR){const t=T.find(t=>reg[t.id]<0);reg[t.id]=rs.length;rs.push(t.id)}
+  const size=Array(nR).fill(1);let guard=0;
+  while(reg.includes(-1)&&guard++<500){const order=[...Array(nR).keys()].sort((x,y)=>size[x]-size[y]||R()-.5);let grew=false;
+    for(const r of order){const fr=T.filter(t=>reg[t.id]<0&&t.adj.some(a=>reg[a]===r));if(fr.length){reg[pick(fr).id]=r;size[r]++;grew=true;break}}
+    if(!grew){const t=T.find(t=>reg[t.id]<0);reg[t.id]=0;size[0]++}}
+  T.forEach(t=>t.reg=reg[t.id]);
+  return{own,T}
+}
+// ---------- content ----------
+const GENS=[
+ {id:'admiral',n:'Admiral',d:'Captures on the map edge: +3 Heat',$:5,cap:(t,x)=>{if(t.edge){x.heat+=3;return'+3 Heat'}}},
+ {id:'blitz',n:'Blitzkrieger',d:'Third capture and later in a turn: Heat ×1.5 each',$:7,cap:(t,x)=>{if(x.chain>=3){x.mul*=1.5;return'×1.5'}}},
+ {id:'siege',n:'Siege Master',d:'Capturing a garrison of 4+: +40 points',$:5,cap:(t,x,g)=>{if(g>=4){x.pts+=40;return'+40'}}},
+ {id:'ambush',n:'Ambusher',d:'Capturing a garrison of 1: +2 Heat',$:4,cap:(t,x,g)=>{if(g<=1){x.heat+=2;return'+2 Heat'}}},
+ {id:'tax',n:'Tax Collector',d:'+$1 for every capture',$:5,cap:()=>{S.money++;return'+$1'}},
+ {id:'small',n:'Small Wars',d:'Regions of 3 or fewer territories give double bonus',$:5,reg:(r,x,n,pp,hh)=>{if(n<=3){x.pts+=pp;x.heat+=hh;return'Double region'}}},
+ {id:'cart',n:'Cartographer',d:'Each region you complete: Heat ×2',$:7,reg:(r,x)=>{x.mul*=2;return'×2'}},
+ {id:'lone',n:'Lone Wolf',d:'Bank a turn with exactly 1 capture: Heat ×3',$:5,bank:x=>{if(x.chain===1){x.mul*=3;return'×3 Heat'}}},
+ {id:'glory',n:'Old Guard',d:'Banking: +12 points for each die left in hand',$:5,bank:x=>{const k=G.hand.length*12;if(k){x.pts+=k;return'+'+k}}},
+ {id:'hoard',n:'Reserves',d:'Banking: +2 Heat for each redeploy left',$:5,bank:x=>{const k=G.redeploys*2;if(k){x.heat+=k;return'+'+k+' Heat'}}},
+ {id:'empire',n:'Emperor',d:'Banking: +1 Heat for every 3 territories you hold',$:6,bank:x=>{const k=Math.floor(G.terr.filter(t=>t.mine).length/3);if(k){x.heat+=k;return'+'+k+' Heat'}}},
+ {id:'chest',n:'War Chest',d:'Banking: +1 Heat for every $5 you hold',$:6,bank:x=>{const k=Math.floor(S.money/5);if(k){x.heat+=k;return'+'+k+' Heat'}}},
+ {id:'finale',n:'Final Push',d:'Your last turn of a map: Heat ×3',$:6,bank:x=>{if(G.turns===1){x.mul*=3;return'×3 Heat'}}},
+ {id:'veteran',n:'Veteran',d:'Gains +1 Heat each turn you bank this run (now +{v})',$:6,grow:1,bank:(x,g)=>{const k=g.v||0;if(k){x.heat+=k;return'+'+k+' Heat'}}},
+ {id:'iron',n:'Iron Will',d:'Your first fight each turn: you win ties',$:5},
+ {id:'consc',n:'Conscription',d:'+1 die in hand',$:6,hand:1},
+ {id:'quarter',n:'Quartermaster',d:'+1 turn every map',$:7,turns:1},
+ {id:'recruit',n:'Recruiter',d:'+2 redeploys every map',$:5,redeploys:2},
+ {id:'loot',n:'Looter',d:'+$3 at the end of each map',$:5,cash:3},
+];
+const ORDERS=[
+ {id:'o_air',n:'Airdrop',d:'Your next attack can hit any enemy territory',$:3},
+ {id:'o_march',n:'Forced March',d:'+1 turn on this map',$:4},
+ {id:'o_reinf',n:'Reinforcements',d:'Draw 3 extra dice now',$:3},
+ {id:'o_sab',n:'Sabotage',d:'Every enemy garrison loses 1 (minimum 1)',$:4},
+ {id:'o_banner',n:'War Banner',d:'Level up Regions: +20 points, +1 Heat',$:3,lv:'reg'},
+ {id:'o_drum',n:'War Drum',d:'Level up Captures: +6 points each',$:3,lv:'cap'},
+];
+const DICE=[
+ {id:'d_gold',n:'Gold die',d:'Each roll it wins: +$1',$:4,ed:'gold'},
+ {id:'d_loaded',n:'Loaded die',d:'Rerolls any 1',$:4,ed:'loaded'},
+ {id:'d_blast',n:'Blast die',d:'A winning 6 kills 2',$:5,ed:'blast'},
+ {id:'d_iron',n:'Iron die',d:'Wins ties',$:5,ed:'iron'},
+ {id:'d_lucky',n:'Lucky die',d:'Rolls twice, keeps the higher',$:6,ed:'lucky'},
+];
+const BOSSES=[
+ {id:'citadel',n:'The Citadel',d:'One territory holds 12 and is worth triple'},
+ {id:'fog',n:'The Fog',d:'Garrisons are hidden until you border them'},
+ {id:'plague',n:'The Plague',d:'One fewer die in hand'},
+ {id:'wall',n:'The Iron Wall',d:'Defenders roll 3 dice'},
+ {id:'supply',n:'Short Supply',d:'One fewer turn and no redeploys'},
+ {id:'blockade',n:'The Blockade',d:'Completed regions give nothing'},
+];
+const BASE_T=[500,800,1150];
+const target=(a,r)=>Math.round(BASE_T[r]*Math.pow(1.72,a-1)/10)*10;
+const RN=['Skirmish','Campaign','Boss map'];
+// ---------- state ----------
+let S,G,ui={sel:[],busy:false,air:false};
+const gd=id=>GENS.find(g=>g.id===id);
+const has=id=>S.gens.some(g=>g.id===id);
+const sumG=k=>S.gens.reduce((s,g)=>s+(gd(g.id)[k]||0),0);
+function newRun(){S={ante:1,round:0,money:4,gens:[],orders:[],lv:{cap:1,reg:1},dice:[],nid:1,phase:'map',bosses:shuffle(BOSSES.map(b=>b.id)),best:0,total:0,shop:null};
+  for(let k=0;k<10;k++)S.dice.push({id:S.nid++,ed:''});startMap()}
+function startMap(){
+  const boss=S.round===2?S.bosses[(S.ante-1)%S.bosses.length]:null;
+  const nT=12+Math.min(3,Math.floor(S.ante/3));const m=genMap(nT,4);
+  const terr=m.T.map(t=>({...t,mine:false,g:1+ri(2)+Math.floor(S.ante/2)+(R()<.25?1:0)}));
+  const edges=terr.filter(t=>t.edge);const cap=pick(edges);cap.mine=true;cap.g=0;cap.capital=true;
+  terr.forEach(t=>{if(cap.adj.includes(t.id)&&t.g>2)t.g=2});
+  if(boss==='citadel'){const far=terr.filter(t=>!t.mine).sort((a,b)=>Math.hypot(b.bx-cap.bx,b.by-cap.by)-Math.hypot(a.bx-cap.bx,a.by-cap.by))[0];far.g=12;far.citadel=true}
+  G={own:m.own,terr,boss,target:target(S.ante,S.round),score:0,turns:4+sumG('turns')-(boss==='supply'?1:0),redeploys:(boss==='supply'?0:2+sumG('redeploys')),
+    hs:6+sumG('hand')-(boss==='plague'?1:0),hand:[],turn:null};
+  S.phase='map';newTurn();save();render();
+  if(boss){const b=BOSSES.find(x=>x.id===boss);setTimeout(()=>toast(b.n+': '+b.d),300)}
+}
+function newTurn(){G.turn={pts:0,heat:1,mul:1,chain:0,fights:0};G.hand=[];drawDice(G.hs);G.fresh=true}
+function drawDice(n){const inHand=new Set(G.hand);const pool=shuffle(S.dice.map(d=>d.id).filter(id=>!inHand.has(id)&&!(G.spent||[]).includes(id)));G.hand.push(...pool.slice(0,n));G.fresh=true}
+const D=id=>S.dice.find(d=>d.id===id);
+// ---------- render ----------
+const svg=$('map');
+function render(){
+  if(MODE==='classic'){renderC();return}
+  if(svg.dataset.map){svg.dataset.map='';svg.setAttribute('viewBox','-2 -2 134 144');svg.classList.remove('big');$('zoom').hidden=true}
+  $('stage').innerHTML=`Ante ${S.ante}/8<small>${RN[S.round]}${G.boss?' · '+BOSSES.find(b=>b.id===G.boss).n:''}</small>`;
+  $('money').textContent='$'+S.money;$('target').textContent=G.target.toLocaleString();$('score').textContent=G.score.toLocaleString();
+  $('meter').firstChild.style.width=Math.min(100,G.score/G.target*100)+'%';$('turns').textContent=G.turns;
+  $('redL').textContent=G.redeploys+' left';$('ordL').textContent=S.orders.length+'/2';
+  updCalc();renderMap();renderRegions();renderGens();renderHand();
+  $('bank').disabled=ui.busy;$('redep').disabled=ui.busy||!ui.sel.length||G.redeploys<=0;$('orders').disabled=ui.busy;
+}
+function attackable(t){if(t.mine)return false;if(ui.air)return true;return t.adj.some(a=>G.terr[a].mine)}
+function renderMap(){
+  let h='';const T=G.terr;
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){const t=T[G.own[HID(c,r)]],p=hc(c,r);const pts=[0,1,2,3,4,5].map(k=>corner(p.x,p.y,k).map(v=>v.toFixed(2)).join(',')).join(' ');
+    const fill=t.mine?'var(--me)':REG_COL[t.reg];h+=`<polygon class="hx terr" data-t="${t.id}" points="${pts}" fill="${fill}" ${t.mine?'':'fill-opacity="'+(attackable(t)?1:.78)+'"'}/>`}
+  // borders
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){const t=G.own[HID(c,r)],p=hc(c,r);
+    const dirs=r%2?[[1,0,0],[1,1,1],[0,1,2],[-1,0,3],[0,-1,4],[1,-1,5]]:[[1,0,0],[0,1,1],[-1,1,2],[-1,0,3],[-1,-1,4],[0,-1,5]];
+    for(const [dc,dr,k] of dirs){const a=c+dc,b=r+dr;let u=(a>=0&&b>=0&&a<COLS&&b<ROWS)?G.own[HID(a,b)]:-2;if(u===t)continue;if(u>=0&&u<t)continue;
+      const [x1,y1]=corner(p.x,p.y,k),[x2,y2]=corner(p.x,p.y,(k+1)%6);const rb=u<0||T[u].reg!==T[t].reg;
+      h+=`<line class="${rb?'redge':'edge'}" x1="${x1.toFixed(2)}" y1="${y1.toFixed(2)}" x2="${x2.toFixed(2)}" y2="${y2.toFixed(2)}"/>`}}
+  for(const t of T){const fog=G.boss==='fog'&&!t.mine&&!t.adj.some(a=>T[a].mine);let cls='badge'+(t.mine?' mine':'')+(attackable(t)?' can':'')+(t.citadel&&!t.mine?' boss':'')+(fog?' fog':'');
+    h+=`<g class="${cls}" data-b="${t.id}"><circle cx="${t.bx}" cy="${t.by}" r="${t.citadel&&!t.mine?6.5:5.2}" fill="#f3ead7"/>`+
+      (t.mine?(t.capital?`<path class="cap" d="M${t.bx-3.4},${t.by+2} l1,-4 1.7,2 .7,-3 .7,3 1.7,-2 1,4z"/>`:`<text x="${t.bx}" y="${t.by}">✓</text>`):`<text x="${t.bx}" y="${t.by}">${fog?'?':t.g}</text>`)+`</g>`}
+  svg.innerHTML=h;
+}
+function renderRegions(){const T=G.terr;$('regions').innerHTML=[0,1,2,3].map(r=>{const all=T.filter(t=>t.reg===r),m=all.filter(t=>t.mine).length;return`<span class="${m===all.length?'done':''}" style="background:${REG_COL[r]}">${REG_NAME[r]} ${m}/${all.length}</span>`}).join('')}
+function renderGens(){const el=$('gens');if(!S.gens.length&&!S.orders.length){el.innerHTML='<span class="empty">No generals yet. Win maps to recruit them.</span>';return}
+  el.innerHTML=S.gens.map((g,k)=>`<button class="gn" data-g="${k}">${gd(g.id).n}</button>`).join('')+S.orders.map((o,k)=>`<button class="gn or" data-o="${k}">${ORDERS.find(x=>x.id===o).n}</button>`).join('')}
+const PIPS={1:[[50,50]],2:[[28,28],[72,72]],3:[[28,28],[50,50],[72,72]],4:[[28,28],[72,28],[28,72],[72,72]],5:[[28,28],[72,28],[50,50],[28,72],[72,72]],6:[[28,25],[72,25],[28,50],[72,50],[28,75],[72,75]]};
+const ED_LBL={'':'','gold':'$','loaded':'L','blast':'✸','iron':'Fe','lucky':'×2'};
+function renderHand(){$('hand').innerHTML=G.hand.map((id,k)=>{const d=D(id);return`<button class="die ${d.ed}${ui.sel.includes(id)?' on':''}${G.fresh?' in':''}" data-d="${id}" style="animation-delay:${k*40}ms">${d.ed?'<span style="font-size:18px">'+ED_LBL[d.ed]+'</span>':'<svg viewBox="0 0 100 100">'+PIPS[6].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="9" fill="#10181a"/>`).join('')+'</svg>'}</button>`}).join('')||'<span class="mini">No dice left. Bank the turn.</span>';G.fresh=false}
+function updCalc(){const t=G.turn;$('cp').textContent=Math.round(t.pts).toLocaleString();$('ch').textContent=(+(t.heat*t.mul).toFixed(1)).toLocaleString();$('chain').textContent=t.chain?'Chain '+t.chain:'';$('bankL').textContent=t.chain?'= '+Math.round(t.pts*t.heat*t.mul).toLocaleString():'score it'}
+// ---------- input ----------
+svg.addEventListener('click',e=>{const el=e.target.closest('[data-t],[data-b]');if(!el)return;if(MODE==='classic'){audio();clickC(+(el.dataset.t??el.dataset.b));return}if(ui.busy)return;audio();const id=+(el.dataset.t??el.dataset.b);const t=G.terr[id];
+  if(t.mine){toast(t.capital?'Your capital':'Yours');return}
+  if(!attackable(t)){toast('Too far. Attack a territory next to yours.');sfx('bad');return}
+  if(!G.hand.length){toast('No dice left. Bank the turn.');return}
+  attack(t)});
+$('hand').addEventListener('click',e=>{const b=e.target.closest('.die');if(!b||ui.busy)return;audio();const id=+b.dataset.d;ui.sel=ui.sel.includes(id)?ui.sel.filter(x=>x!==id):[...ui.sel,id];const d=D(id);if(d.ed)toast(DICE.find(x=>x.ed===d.ed).n+': '+DICE.find(x=>x.ed===d.ed).d);sfx('tick');render()});
+$('redep').onclick=()=>{if(!ui.sel.length||G.redeploys<=0)return;audio();G.hand=G.hand.filter(id=>!ui.sel.includes(id));const n=ui.sel.length;ui.sel=[];G.redeploys--;drawDice(n);sfx('deal');save();render()};
+$('bank').onclick=()=>bank();
+$('orders').onclick=()=>{audio();orderMenu()};
+$('menu').onclick=()=>{audio();menuCard()};
+$('mute').onclick=()=>{muted=!muted;$('mute').textContent=muted?'×':'♪';try{localStorage.setItem('ov_mute',muted?'1':'')}catch(e){}if(!muted){audio();sfx('tick')}};
+$('gens').addEventListener('click',e=>{const b=e.target.closest('.gn');if(!b)return;if(b.dataset.g!=null){const g=S.gens[+b.dataset.g],d=gd(g.id);toast(d.n+': '+d.d.replace('{v}',g.v||0))}else orderMenu()});
+// ---------- fight ----------
+function rollDie(d){let v=1+ri(6);if(d.ed==='loaded'&&v===1)v=1+ri(6);if(d.ed==='lucky')v=Math.max(v,1+ri(6));return v}
+async function attack(t){ui.busy=true;ui.sel=[];ui.air=false;render();
+  const fightEl=$('fight');fightEl.hidden=false;const iron=has('iron')&&G.turn.fights===0;G.turn.fights++;
+  const g0=t.g;let g=t.g;const ddice=G.boss==='wall'?3:2;
+  while(g>0&&G.hand.length){const att=G.hand.slice(0,3).map(D);const av=att.map(rollDie);const dv=[...Array(Math.min(ddice,g))].map(()=>1+ri(6));
+    const ao=att.map((d,i)=>({d,v:av[i]})).sort((a,b)=>b.v-a.v);const dvs=dv.slice().sort((a,b)=>b-a);const res=[];
+    for(let k=0;k<Math.min(ao.length,dvs.length);k++){const a=ao[k];const win=a.v>dvs[k]||(a.v===dvs[k]&&(a.d.ed==='iron'||iron));
+      if(win){g-=(a.d.ed==='blast'&&a.v===6)?2:1;if(a.d.ed==='gold')S.money++;res.push(1)}else{G.hand=G.hand.filter(id=>id!==a.d.id);(G.spent=G.spent||[]).push(a.d.id);res.push(0)}}
+    g=Math.max(0,g);t.g=g;
+    fightEl.innerHTML=`<div class="side">${ao.map((a,k)=>`<span class="fd roll ${res[k]===1?'win':res[k]===0?'lose':''}">${a.v}</span>`).join('')}</div><span class="vs">vs</span><div class="side">${dvs.map((v,k)=>`<span class="fd def roll ${res[k]===0?'win':res[k]===1?'lose':''}">${v}</span>`).join('')}</div>`;
+    sfx(res.includes(1)?'hit':'bad');renderMap();renderHand();$('money').textContent='$'+S.money;
+    await wait(420)}
+  fightEl.hidden=true;
+  if(g<=0){await capture(t,g0)}else{toast('Attack stalled. Garrison left: '+g);sfx('bad')}
+  ui.busy=false;save();render();
+  if(G.terr.every(t=>t.mine)&&G.turn.chain)toast('Map conquered! Bank the turn.')}
+async function capture(t,g0){const x=G.turn;t.mine=true;t.g=0;x.chain++;
+  const steps=[];const pp=(10+6*g0+(S.lv.cap-1)*6)*(t.citadel?3:1);
+  steps.push({t,f:()=>{x.pts+=pp},txt:'+'+pp,snd:'cap'});
+  if(x.chain>1)steps.push({t,f:()=>{x.heat+=1},txt:'Chain +1 Heat',snd:'charm'});
+  for(const gg of S.gens){const d=gd(gg.id);if(d.cap)steps.push({t,gen:gg,f:()=>d.cap(t,x,g0)})}
+  const all=G.terr.filter(u=>u.reg===t.reg);
+  if(all.every(u=>u.mine)){const n=all.length,blocked=G.boss==='blockade';const rp=blocked?0:15*n+(S.lv.reg-1)*20,rh=blocked?0:2+Math.floor(n/2)+(S.lv.reg-1);
+    steps.push({t,f:()=>{x.pts+=rp;x.heat+=rh},txt:blocked?'Blockaded':REG_NAME[t.reg]+' taken! +'+rp+' +'+rh+' Heat',snd:'region',big:1});
+    for(const gg of S.gens){const d=gd(gg.id);if(d.reg&&!blocked)steps.push({t,gen:gg,f:()=>d.reg(t.reg,x,n,rp,rh)})}}
+  renderMap();
+  for(const s of steps){const r=s.f();const txt=s.txt||r;if(!txt)continue;if(s.gen)flashGen(s.gen);fx(s.t,txt);sfx(s.snd||'charm');updCalc();if(s.big)shake();await wait(s.big?420:260)}
+}
+async function bank(){if(ui.busy)return;audio();const x=G.turn;
+  if(!x.chain&&G.hand.length&&G.terr.some(t=>!t.mine)){if(!ui.confirmBank){ui.confirmBank=true;toast('No captures yet. Tap Bank again to end the turn anyway.');setTimeout(()=>ui.confirmBank=false,2500);return}}
+  ui.confirmBank=false;ui.busy=true;render();
+  if(x.chain){for(const gg of S.gens){const d=gd(gg.id);if(d.bank){const r=d.bank(x,gg);if(r){flashGen(gg);fxc(r);sfx('charm');updCalc();await wait(260)}}}}
+  for(const gg of S.gens)if(gd(gg.id).grow)gg.v=(gg.v||0)+1;
+  const gain=x.chain?Math.round(x.pts*x.heat*x.mul):0;
+  if(gain){sfx(gain>=G.target/2?'huge':'score');if(gain>=G.target/2)shake();await countUp(G.score,G.score+gain)}
+  G.score+=gain;S.total+=gain;S.best=Math.max(S.best,gain);G.turns--;G.spent=[];
+  await wait(250);ui.busy=false;
+  if(G.score>=G.target)winMap();
+  else if(G.turns<=0||G.terr.every(t=>t.mine))lose();
+  else{newTurn();if(has('iron'))0}
+  save();render()}
+function countUp(a,b){return new Promise(res=>{const t0=performance.now(),Dd=Math.min(900,300+(b-a)/6);(function f(t){const k=Math.min(1,(t-t0)/Dd);$('score').textContent=Math.round(a+(b-a)*k*(2-k)).toLocaleString();$('meter').firstChild.style.width=Math.min(100,(a+(b-a)*k)/G.target*100)+'%';k<1?requestAnimationFrame(f):res()})(t0)})}
+function fx(t,txt){const wrap=$('mapWrap'),r=svg.getBoundingClientRect(),w=wrap.getBoundingClientRect();const sx=r.width/134,sy=r.height/144;const d=document.createElement('div');d.className='fx';d.textContent=txt;
+  d.style.left=Math.max(60,Math.min(w.width-60,r.left-w.left+(t.bx+2)*sx))+'px';d.style.top=(r.top-w.top+(t.by+2)*sy-20)+'px';wrap.appendChild(d);setTimeout(()=>d.remove(),950)}
+function fxc(txt){fx({bx:65,by:70},txt)}
+function flashGen(g){const k=S.gens.indexOf(g),el=$('gens').children[k];if(!el)return;el.classList.remove('on');void el.offsetWidth;el.classList.add('on');setTimeout(()=>el.classList.remove('on'),400)}
+function shake(){const a=$('app');a.classList.remove('shk');void a.offsetWidth;a.classList.add('shk')}
+let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2200)}
+// ---------- end of map, shop ----------
+function winMap(){sfx('win');const base=[3,4,5][S.round],left=G.turns,interest=Math.min(5,Math.floor(S.money/5)),extra=sumG('cash');const earned=base+left+interest+extra;S.money+=earned;
+  const last=S.ante===8&&S.round===2;S.phase=last?'won':'shop';if(!last)S.shop=rollShop();save();
+  modal(`<h2>${last?'Total victory!':'Map won'}</h2><p><b>${G.score.toLocaleString()}</b> of ${G.target.toLocaleString()}</p>
+  <p>Reward $${base} · turns left $${left} · interest $${interest}${extra?' · generals $'+extra:''}</p><p style="font-size:28px;font-weight:800">+$${earned}</p>
+  ${last?`<p>Best turn: ${S.best.toLocaleString()}. Total scored: ${S.total.toLocaleString()}.</p>`:''}
+  <div class="row"><button class="btn main" id="mGo">${last?'New run':'Go to the war tent'}</button></div>`);
+  $('mGo').onclick=()=>{audio();if(last){newRun();closeModal()}else shopCard()}}
+function lose(){S.phase='lost';save();sfx('lose');
+  modal(`<h2>Defeated</h2><p>You scored ${G.score.toLocaleString()} of ${G.target.toLocaleString()} on Ante ${S.ante}, ${RN[S.round].toLowerCase()}.</p><p>Best turn: ${S.best.toLocaleString()}. Total scored: ${S.total.toLocaleString()}.</p>
+  <div class="row"><button class="btn main" id="mNew">New run</button></div>`);$('mNew').onclick=()=>{audio();newRun();closeModal()}}
+function rollShop(){const own=new Set(S.gens.map(g=>g.id));const pool=shuffle(GENS.filter(g=>!own.has(g.id)));return{items:[...pool.slice(0,2).map(g=>({k:'g',id:g.id})),{k:'o',id:pick(ORDERS).id},{k:'d',id:pick(DICE).id}],reroll:2}}
+const idef=it=>it.k==='g'?gd(it.id):it.k==='o'?ORDERS.find(o=>o.id===it.id):DICE.find(d=>d.id===it.id);
+function shopCard(){const sh=S.shop;
+  modal(`<h2>War tent <span class="pill">$${S.money}</span></h2>
+  <p class="mini">Next: Ante ${S.round===2?S.ante+1:S.ante}, ${RN[(S.round+1)%3].toLowerCase()}. Generals ${S.gens.length}/5 · orders ${S.orders.length}/2 · dice ${S.dice.length}</p>
+  <div class="shop">${sh.items.map((it,k)=>{const d=idef(it);const full=(it.k==='g'&&S.gens.length>=5)||(it.k==='o'&&S.orders.length>=2);
+    return`<div class="item${it.sold?' sold':''}"><span class="tag">${it.k==='g'?'General':it.k==='o'?'Order':'Die'}</span><b>${d.n}</b><span>${d.d.replace('{v}','0')}</span><button data-b="${k}" ${it.sold||S.money<d.$||full?'disabled':''}>${it.sold?'Bought':full?'Slots full':'$'+d.$}</button></div>`}).join('')}</div>
+  ${S.gens.length?`<p class="mini" style="margin-top:10px">Your generals (tap to dismiss for half):</p><div class="row" style="margin-top:4px">${S.gens.map((g,k)=>`<button class="gn" data-s="${k}">${gd(g.id).n} · $${Math.floor(gd(g.id).$/2)}</button>`).join('')}</div>`:''}
+  <p class="mini">Levels: Captures ${S.lv.cap} · Regions ${S.lv.reg}</p>
+  <div class="row"><button class="btn" id="mRe" ${S.money<sh.reroll?'disabled':''}>Reroll $${sh.reroll}</button><button class="btn main" id="mNext">March on</button></div>`);
+  $('card').querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>buy(+b.dataset.b));
+  $('card').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const g=S.gens[+b.dataset.s];S.money+=Math.floor(gd(g.id).$/2);S.gens.splice(+b.dataset.s,1);sfx('coin');save();shopCard()});
+  $('mRe').onclick=()=>{if(S.money<sh.reroll)return;S.money-=sh.reroll;const r=sh.reroll+1;S.shop=rollShop();S.shop.reroll=r;sfx('deal');save();shopCard()};
+  $('mNext').onclick=()=>{audio();S.round++;if(S.round>2){S.round=0;S.ante++}S.shop=null;closeModal();startMap()}}
+function buy(k){const it=S.shop.items[k],d=idef(it);if(it.sold||S.money<d.$)return;
+  if(it.k==='g'){if(S.gens.length>=5)return;S.gens.push({id:it.id,v:0})}else if(it.k==='o'){if(S.orders.length>=2)return;S.orders.push(it.id)}else S.dice.push({id:S.nid++,ed:d.ed});
+  S.money-=d.$;it.sold=true;sfx('coin');save();shopCard()}
+function orderMenu(){if(!S.orders.length){toast('No orders. Buy them in the war tent.');return}
+  modal(`<h2>Orders</h2><div class="shop">${S.orders.map((o,k)=>{const d=ORDERS.find(x=>x.id===o);return`<div class="item"><b>${d.n}</b><span>${d.d}</span><button data-u="${k}">Use</button></div>`}).join('')}</div><div class="row"><button class="btn" id="mX">Close</button></div>`);
+  $('card').querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>{const k=+b.dataset.u,id=S.orders[k],d=ORDERS.find(x=>x.id===id);
+    if(!d.lv&&S.phase!=='map'){toast('Use it during a map');return}
+    if(d.lv){S.lv[d.lv]++;toast(d.n+': level '+S.lv[d.lv])}
+    else if(id==='o_air'){ui.air=true;toast('Airdrop ready: tap any enemy territory')}
+    else if(id==='o_march'){G.turns++}
+    else if(id==='o_reinf'){drawDice(3)}
+    else if(id==='o_sab'){G.terr.forEach(t=>{if(!t.mine&&t.g>1)t.g--})}
+    S.orders.splice(k,1);sfx('big');save();closeModal();render()});
+  $('mX').onclick=closeModal}
+function menuCard(){modal(`<h1>Overrun!</h1><p>Conquest games for your phone. Prototype, made with Claude.</p>
+  <h2 style="margin-top:12px">Roguelike run</h2>
+  <div class="row" style="margin-top:4px">${S&&S.phase!=='lost'&&S.phase!=='won'?'<button class="btn main" id="mC">Continue run</button>':''}<button class="btn" id="mN">New run</button></div>
+  <h2 style="margin-top:16px">Classic conquest</h2>
+  <p class="mini">Take the whole map from rival armies. Reinforce, attack, fortify, trade card sets.</p>
+  ${CL&&!CL.over?'<div class="row" style="margin-top:4px"><button class="btn main" id="mCC">Continue conquest</button></div>':''}
+  <p class="mini" style="margin-top:6px">Map</p><div class="modes">${Object.entries(MAPS).map(([k,m])=>`<button class="btn${MAPPICK===k?' main':''}" data-mk="${k}">${m.n}<small>${m.d}</small></button>`).join('')}</div>
+  <p class="mini" style="margin-top:6px">Start a game against</p><div class="modes">${[2,3,4].map(n=>`<button class="btn" data-np="${n}">${n-1} rival${n>2?'s':''}</button>`).join('')}</div>
+  <details style="margin-top:12px"><summary style="font-weight:700">How classic conquest works</summary><ul class="rules">
+  <li><b>Reinforce:</b> you get armies equal to a third of your territories (at least 3), plus a bonus for each whole region. Tap your territories to place them.</li>
+  <li><b>Attack:</b> tap one of your territories with 2+ armies, then an enemy next to it. Up to 3 dice against up to 2; highest beats highest, defender wins ties.</li>
+  <li>Take at least one territory in a turn to earn a card. Trade 3 of a kind or one of each for more armies (4, 6, 8, 10, 12, 15, then +5).</li>
+  <li><b>Maps:</b> Small hex is quick. World has 42 territories on 6 continents. Mega hex makes every hex a territory: you start with one realm, the rest is neutral, and you win by knocking out every rival. Pinch or use + and − to zoom, drag to pan.</li>
+  <li><b>Fortify:</b> once per turn, move armies between two of your connected territories. Win by taking every territory.</li>
+  </ul></details>
+  <details style="margin-top:8px"><summary style="font-weight:700">How the roguelike run works</summary>
+  <ul class="rules">
+  <li>Tap an enemy territory next to yours to attack it with your hand of dice. The number is its garrison.</li>
+  <li>Each round you roll up to 3 dice against its 2. Highest beats highest; the defender wins ties. Lost dice leave your hand.</li>
+  <li>Each capture adds points. Every extra capture in the same turn adds <b>Heat</b>. Taking a whole region adds a lot more.</li>
+  <li>Press <b>Bank turn</b> to score points × Heat. Reach the target before your turns run out.</li>
+  <li>Select dice and press <b>Redeploy</b> to swap them for others from your bag.</li>
+  <li>Win maps for money. Recruit generals, buy orders and special dice. Every third map is a boss. Beat Ante 8 to win.</li>
+  </ul>
+  </ul></details>
+  `);
+  if($('mC'))$('mC').onclick=()=>{audio();closeModal();setMode('run');render();if(S.phase==='shop')shopCard()};$('mN').onclick=()=>{audio();setMode('run');newRun();closeModal()};
+  if($('mCC'))$('mCC').onclick=()=>{audio();closeModal();setMode('classic');renderC();if(!CL.busy)resumeC()};
+  $('card').querySelectorAll('[data-np]').forEach(b=>b.onclick=()=>{audio();closeModal();newClassic(+b.dataset.np,MAPPICK)});
+  $('card').querySelectorAll('[data-mk]').forEach(b=>b.onclick=()=>{MAPPICK=b.dataset.mk;try{localStorage.setItem('ov_map',MAPPICK)}catch(e){}$('card').querySelectorAll('[data-mk]').forEach(x=>x.classList.toggle('main',x===b))})}
+function modal(h){$('card').innerHTML=h;$('modal').classList.add('show')}
+function closeModal(){$('modal').classList.remove('show')}
+// ---------- audio ----------
+let AC=null,muted=false;try{muted=localStorage.getItem('ov_mute')==='1'}catch(e){}$('mute').textContent=muted?'×':'♪';
+function audio(){if(muted||AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}
+function tone(f,d,type='square',v=.06,t0=0,slide=0){if(!AC||muted)return;const t=AC.currentTime+t0,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d+.02)}
+function noise(d,v=.08){if(!AC||muted)return;const b=AC.createBuffer(1,AC.sampleRate*d,AC.sampleRate),a=b.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=(Math.random()*2-1)*(1-i/a.length);const s=AC.createBufferSource(),g=AC.createGain();g.gain.value=v;s.buffer=b;s.connect(g).connect(AC.destination);s.start()}
+function sfx(k){if(!AC||muted)return;switch(k){
+ case'tick':tone(880,.04,'triangle',.05);break;case'deal':for(let i=0;i<4;i++)noise(.04,.05);break;
+ case'hit':noise(.08,.1);tone(140,.12,'square',.06,0,.5);break;case'bad':tone(150,.18,'sawtooth',.06,0,.6);break;
+ case'cap':[392,523,659].forEach((f,i)=>tone(f,.1,'square',.05,i*.05));break;case'charm':tone(990,.08,'square',.04);tone(1320,.06,'square',.03,.05);break;
+ case'region':[523,659,784,1046].forEach((f,i)=>tone(f,.14,'square',.05,i*.06));noise(.3,.06);break;case'coin':tone(1200,.05,'square',.04);tone(1600,.08,'square',.04,.05);break;
+ case'big':tone(200,.25,'sawtooth',.06,0,3);break;case'score':tone(392,.1,'triangle',.07);tone(523,.15,'triangle',.07,.08);break;
+ case'huge':[392,523,659,784,1046].forEach((f,i)=>tone(f,.16,'square',.05,i*.06));noise(.4,.08);break;
+ case'win':[523,659,784,1046,784,1046].forEach((f,i)=>tone(f,.14,'square',.05,i*.09));break;case'lose':[392,330,262,196].forEach((f,i)=>tone(f,.2,'triangle',.07,i*.14));break}}
+
+// ---------- classic conquest ----------
+let MODE='run',CL=null;
+const PCOL=['#ff5a36','#4f8fe0','#f2c230','#a77be0','','','','','#7d8b8e'],PNAME=['You','Blue','Gold','Violet','','','','','Neutral'],SYM=['▲','■','●','★'];
+const NEU=8;let MAPPICK='small';try{MAPPICK=localStorage.getItem('ov_map')||'small'}catch(e){}
+const WORLD={"c":66,"r":33,"o":".........1..1.111.2222222222......................K.......................111111111...2222222..............J....KKKKKLLLL..L.........00000.11111.111.11..2222222......?????...JKKKKKKKKLLLLLLLMMMM.M..0000001111111111.11..222..===....?????CCCJJJKKKKKKKLLLLLLLMMMMMM...0000011111111...55...22........?????CCCCJJJJKKKKKKLLLLLLLMMMMMM...0....11133334...55...........>.??.?CCCCCJJJJKKKKKKLLLLLL...M............333333444.5555........>>>>AAACCCCCJJJJJKKKNNNNLLLLL..M............3333344445555..........>>AAAACCCCCJQQQQNNNNNNNNLLLL................666334444555...........@@AABBBCCCQQQQQQNNNNNNNLLL.................6666477775...........@@@@BBBBBBCCQQQQQQNNNNNNLL....................666677777...........@@@..BBSSSSSSQQQQQNNNNOOOL.PP.................66677777.............DDD....RSSSSSQQQTNOOOOO..PP...................6888777............DDDDDEEEERRSSSSTTTTOOOOOO......................888...............DDDDDDEEE.RR.SSTTTTTUOOOO.........................8...............DDDDDDEEEERRRR..TTTTUUUOO.........................8...............DDDDDEEEERRRR...TTT.UUU...........................................DDDDDDEEEERRR....T...UUU..........................................DDDDGGGEFFFF.....T....U................................9999........DDDGGGGGFFFF.....T...................................99999............GGGGFFF...........VV.............................99999;;..........GGGGFF...........VVVVV...........................:::9;;;;.........GGGGF............VVVVWWWWW........................:::;;;;;.........GGGGH............VVVV..WW........................:::;;;;.........GGGGHH................W.W..........................::;;;;.........HHHHHH.I.............XXWWW.........................::;;;;.........HHHHH.I............XXXXYYY.........................<<<;;...........HHHH.I............XXXXYYYY........................<<<<............HHH...............XXXXYYYY........................<<<<.............HH...............XXXXYYYY.......................<<<<...............................X...YYY.........................<<......................................Y........................<<................................................................<<...............................................","n":["Alaska","Yukon","Greenland","Prairies","Ontario","Quebec","Pacific States","Atlantic States","Mexico","Gran Colombia","Andes","Brazil","Pampas","Iceland","Britain","Scandinavia","Iberia & Gaul","Central Europe","Balkans","Russia","Maghreb","Egypt","Horn of Africa","Congo","Southern Africa","Madagascar","Ural","Siberia","Yakutia","Kamchatka","Mongolia","China","Japan","Turan","Arabia","Persia","India","Indochina","Indonesia","New Guinea","West Australia","East Australia"],"g":[0,0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,2,2,2,3,3,3,3,3,3,4,4,4,4,4,4,4,4,4,4,4,4,5,5,5,5],"R":[["North America",5],["South America",2],["Europe",5],["Africa",3],["Asia",7],["Oceania",2]],"l":[[0,29],[2,5],[1,2],[13,14],[13,15],[11,20],[18,21],[24,25],[22,25],[29,32],[31,32],[37,38],[38,40],[8,9],[18,20]]};
+const MAPS={small:{n:'Small hex',d:'16 territories, quick'},world:{n:'World',d:'42 territories, 6 continents'},mega:{n:'Mega hex',d:'big realms, narrow passes'}};
+function setMode(m){if(m)MODE=m;const cl=MODE==='classic';['bar','calc','gens','hand','acts','money'].forEach(i=>$(i).hidden=cl);['cbar','cstat','cpanel','cacts'].forEach(i=>$(i).hidden=!cl);if(!cl)$('zoom').hidden=true;try{localStorage.setItem('ov_mode',MODE)}catch(e){}}
+function nbM(c,r,C,Rw){const o=r%2?[[1,0],[-1,0],[0,-1],[1,-1],[0,1],[1,1]]:[[1,0],[-1,0],[-1,-1],[0,-1],[-1,1],[0,1]];return o.map(([dc,dr])=>[c+dc,r+dr]).filter(([a,b])=>a>=0&&b>=0&&a<C&&b<Rw)}
+// build territories from a cell->territory array
+function buildTerr(own,C,Rw,nT,reg,links,names){const T=[...Array(nT)].map((_,i)=>({id:i,reg:reg[i],adj:new Set(),cells:[],owner:NEU,a:1,name:names?names[i]:''}));
+  for(let r=0;r<Rw;r++)for(let c=0;c<C;c++){const t=own[r*C+c];if(t<0)continue;T[t].cells.push([c,r]);nbM(c,r,C,Rw).forEach(([a,b])=>{const u=own[b*C+a];if(u>=0&&u!==t)T[t].adj.add(u)})}
+  (links||[]).forEach(([a,b])=>{T[a].adj.add(b);T[b].adj.add(a)});
+  T.forEach(t=>{t.adj=[...t.adj];let sx=0,sy=0;t.cells.forEach(([c,r])=>{const p=hc(c,r);sx+=p.x;sy+=p.y});sx/=t.cells.length;sy/=t.cells.length;let best=null,bd=1e9;t.cells.forEach(([c,r])=>{const p=hc(c,r),d=Math.hypot(p.x-sx,p.y-sy);if(d<bd){bd=d;best=p}});t.bx=+best.x.toFixed(2);t.by=+best.y.toFixed(2);delete t.cells});
+  return T}
+function mapSmall(){const m=genMap(16,4);const nR=4,size=[0,0,0,0];m.T.forEach(t=>size[t.reg]++);
+  return{kind:'small',cols:COLS,rows:ROWS,own:m.own,regs:[0,1,2,3].map(r=>({n:REG_NAME[r],b:Math.max(2,size[r]-1)})),links:[],terr:buildTerr(m.own,COLS,ROWS,m.T.length,m.T.map(t=>t.reg),[],null)}}
+function mapWorld(){const own=[...WORLD.o].map(ch=>ch==='.'?-1:ch.charCodeAt(0)-48);
+  return{kind:'world',cols:WORLD.c,rows:WORLD.r,own,regs:WORLD.R.map(([n,b])=>({n,b})),links:WORLD.l,terr:buildTerr(own,WORLD.c,WORLD.r,WORLD.n.length,WORLD.g,WORLD.l,WORLD.n)}}
+function mapMega(){const C=26,Rw=38,own=Array(C*Rw).fill(-1),st=Array(C*Rw).fill(-1);const cen=[];
+  const cub=([c,r])=>{const x=c-(r-(r&1))/2;return[x,r,-x-r]};const hexd=(a,b)=>{const A=cub(a),B=cub(b);return Math.max(Math.abs(A[0]-B[0]),Math.abs(A[1]-B[1]),Math.abs(A[2]-B[2]))};
+  const cc=i=>[i%C,i/C|0];
+  // big areas on a jittered honeycomb, so every area has several neighbours
+  for(let r=3,row=0;r<Rw-2;r+=7,row++)for(let c=(row%2?7:3);c<C-2;c+=8){const jc=Math.min(C-2,Math.max(1,c+ri(3)-1)),jr=Math.min(Rw-2,Math.max(1,r+ri(3)-1));cen.push([jc,jr])}
+  const sizes=cen.map(()=>12+ri(7));cen.forEach(([c,r],k)=>{st[r*C+c]=k});
+  // grow, keeping a gap of at least 2 empty hexes between areas
+  const near=(a,b,k)=>{for(const [x,y] of nbM(a,b,C,Rw)){const v=st[y*C+x];if(v>=0&&v!==k)return true;for(const [x2,y2] of nbM(x,y,C,Rw)){const w=st[y2*C+x2];if(w>=0&&w!==k)return true}}return false};
+  for(let round=0;round<30;round++)cen.forEach((_,k)=>{let n=0;const fr=[];for(let i=0;i<C*Rw;i++)if(st[i]===k){n++;const [c,r]=cc(i);nbM(c,r,C,Rw).forEach(([a,b])=>{const j=b*C+a;if(st[j]<0&&!near(a,b,k))fr.push(j)})}
+    if(n>=sizes[k]||!fr.length)return;
+    // prefer frontier hexes close to the centre so areas stay round and chunky
+    fr.sort((x,y)=>hexd(cc(x),cen[k])-hexd(cc(y),cen[k])+(R()-.5)*1.6);st[fr[0]]=k});
+  const cells=cen.map((_,k)=>{const a=[];for(let i=0;i<C*Rw;i++)if(st[i]===k)a.push(i);return a});
+  // corridor between two areas: a straight hex line between their closest hexes
+  const line=(a,b)=>{const A=cub(a),B=cub(b),N=hexd(a,b),out=[];for(let i=0;i<=N;i++){const t=N?i/N:0;let x=A[0]+(B[0]-A[0])*t+1e-6,z=A[1]+(B[1]-A[1])*t+1e-6,y=-x-z;let rx=Math.round(x),rz=Math.round(z),ry=Math.round(y);
+    const dx=Math.abs(rx-x),dy=Math.abs(ry-y),dz=Math.abs(rz-z);if(dx>dy&&dx>dz)rx=-ry-rz;else if(dy<=dz)rz=-rx-ry;out.push(Math.round(rx+(rz-(rz&1))/2)+rz*C)}return out};
+  const cand=[];for(let a=0;a<cen.length;a++)for(let b=a+1;b<cen.length;b++){if(hexd(cen[a],cen[b])>10)continue;let best=null,bd=1e9;for(const i of cells[a])for(const j of cells[b]){const d=hexd(cc(i),cc(j));if(d<bd){bd=d;best=[i,j]}}
+    const path=line(cc(best[0]),cc(best[1])).filter(i=>st[i]<0);if(path.every(i=>{const [c,r]=cc(i);return nbM(c,r,C,Rw).every(([x,y])=>{const v=st[y*C+x];return v<0||v===a||v===b})}))cand.push([bd+R()*3,a,b,path])}
+  cand.sort((x,y)=>x[0]-y[0]);
+  const par=cen.map((_,i)=>i),f=x=>par[x]===x?x:(par[x]=f(par[x]));const cor=new Set(),deg=cen.map(()=>0),used=[];
+  const ok=path=>path.every(i=>!cor.has(i)&&(()=>{const [c,r]=cc(i);return nbM(c,r,C,Rw).every(([x,y])=>!cor.has(y*C+x))})());
+  for(const e of cand){const [d,a,b,path]=e;if(f(a)!==f(b)&&ok(path)){par[f(a)]=f(b);path.forEach(i=>cor.add(i));deg[a]++;deg[b]++;used.push(e)}}
+  // extra corridors make a web with loops: every area gets 3 or more ways in when it can
+  for(const e of shuffle(cand.slice())){const [d,a,b,path]=e;if(used.includes(e))continue;if(deg[a]<4&&deg[b]<4&&R()<.7&&ok(path)){path.forEach(i=>cor.add(i));deg[a]++;deg[b]++;used.push(e)}}
+  // if anything is still cut off, join it with a looser corridor
+  for(const e of cand){const [d,a,b,path]=e;if(f(a)!==f(b)){par[f(a)]=f(b);path.forEach(i=>cor.add(i))}}
+  cen.forEach((_,k)=>{if(cen.some((_,j)=>j!==k&&f(j)===f(k)))return});
+  let n=0;const reg=[];for(let i=0;i<C*Rw;i++){if(st[i]>=0||cor.has(i)){own[i]=n++;reg.push(st[i])}}
+  // drop areas that ended up unconnected (rare)
+  let minR=Rw,maxR=0,minC=C,maxC=0;for(let i=0;i<C*Rw;i++)if(own[i]>=0){const [c,r]=cc(i);minR=Math.min(minR,r);maxR=Math.max(maxR,r);minC=Math.min(minC,c);maxC=Math.max(maxC,c)}
+  if(minR%2)minR--;const C2=maxC-minC+1,R2=maxR-minR+1,own2=[];for(let r=minR;r<=maxR;r++)for(let c=minC;c<=maxC;c++)own2.push(own[r*C+c]);
+  const names=['Amber','Basalt','Cinder','Dune','Ember','Flint','Garnet','Hollow','Ivory','Jade','Kestrel','Lantern','Mirage','Nadir','Onyx','Pyre','Quartz'];
+  const regs=cen.map((_,k)=>{const sz=reg.filter(x=>x===k).length;const gates=deg[k];return{n:names[k],b:Math.max(2,Math.round(sz/4)+gates-1)}});
+  return{kind:'mega',cols:C2,rows:R2,own:own2,regs,links:[],terr:buildTerr(own2,C2,R2,n,reg,[],null)}}
+function newClassic(n,kind){kind=kind||'small';const M=kind==='world'?mapWorld():kind==='mega'?mapMega():mapSmall();const terr=M.terr;delete M.terr;
+  CL={n,map:M,mapId:kind+Date.now(),terr,players:[...Array(n)].map((_,i)=>({cards:[],alive:true,human:i===0})),cur:0,phase:'reinforce',reinf:0,sel:-1,tgt:-1,trades:0,captured:false,turnNo:1,over:false,step:1,pend:null,deck:shuffle([...terr.slice(0,Math.min(terr.length,60)).map((t,k)=>k%3),3,3]),busy:false};
+  if(kind==='mega'){// each player starts holding one region; everything else is neutral
+    const rs=shuffle(M.regs.map((_,k)=>k));terr.forEach(t=>{t.owner=NEU;t.a=t.reg>=0?2:1});
+    const cs=rs.map(r=>[r,...regC(terr,r)]);const far=[cs[0]];
+    while(far.length<n){let best=null,bd=-1;for(const c of cs){if(far.includes(c))continue;const d=Math.min(...far.map(f=>Math.hypot(f[1]-c[1],f[2]-c[2])));if(d>bd){bd=d;best=c}}far.push(best)}
+    shuffle(far).forEach(([r],p)=>terr.filter(t=>t.reg===r).forEach(t=>{t.owner=p;t.a=3}))}
+  else{shuffle(terr.map(t=>t.id)).forEach((id,k)=>terr[id].owner=k%n);
+    const total=kind==='world'?{2:40,3:35,4:30}[n]:{2:24,3:16,4:12}[n];
+    for(let p=0;p<n;p++){const mine=terr.filter(t=>t.owner===p);for(let k=mine.length;k<total;k++)pick(mine).a++}}
+  CL.kind=kind;setMode('classic');startTurnC()}
+function regC(T,r){const a=T.filter(t=>t.reg===r);return[a.reduce((s,t)=>s+t.bx,0)/a.length,a.reduce((s,t)=>s+t.by,0)/a.length]}
+const ownedC=p=>CL.terr.filter(t=>t.owner===p);
+const regAll=r=>CL.terr.filter(t=>t.reg===r);
+const regBonus=r=>CL.map.regs[r].b;
+const tName=t=>t.name||(t.reg>=0?CL.map.regs[t.reg].n+' (+'+CL.map.regs[t.reg].b+')':'Wilds');
+function incomeC(p){let k=Math.max(3,Math.floor(ownedC(p).length/3));CL.map.regs.forEach((_,r)=>{const a=regAll(r);if(a.length&&a.every(t=>t.owner===p))k+=regBonus(r)});return k}
+const TRADE=[4,6,8,10,12,15];const tradeVal=()=>CL.trades<6?TRADE[CL.trades]:15+5*(CL.trades-5);
+function findSet(cards){const w=cards.map((c,i)=>[c,i]);
+  for(let s=0;s<3;s++){const m=w.filter(([c])=>c===s||c===3).sort((a,b)=>(a[0]===3)-(b[0]===3));if(m.length>=3)return m.slice(0,3).map(x=>x[1])}
+  const one=[0,1,2].map(s=>w.find(([c])=>c===s)).filter(Boolean),wild=w.filter(([c])=>c===3);if(one.length+wild.length>=3&&one.length>=1)return[...one,...wild].slice(0,3).map(x=>x[1]);return null}
+function tradeC(p){const pl=CL.players[p],st=findSet(pl.cards);if(!st)return 0;const v=tradeVal();CL.trades++;CL.deck.push(...st.map(i=>pl.cards[i]));shuffle(CL.deck);pl.cards=pl.cards.filter((_,i)=>!st.includes(i));return v}
+function nextAlive(p){for(let k=1;k<=CL.n;k++){const q=(p+k)%CL.n;if(CL.players[q].alive)return q}return p}
+function startTurnC(){if(CL.over)return;const p=CL.cur;CL.phase='reinforce';CL.reinf=incomeC(p);CL.captured=false;CL.sel=-1;CL.tgt=-1;CL.pend=null;CL.fortified=false;CL.lastMove=null;
+  const pl=CL.players[p];
+  if(pl.human){while(pl.cards.length>=5)CL.reinf+=tradeC(p);saveC();renderC();toast('Your turn: place '+CL.reinf+' armies');sfx('deal')}
+  else{saveC();renderC();aiTurn()}}
+function resumeC(){if(CL&&!CL.over&&!CL.players[CL.cur].human){CL.busy=false;aiTurn()}}
+// ----- render -----
+function renderC(){const T=CL.terr,cur=CL.cur,hum=CL.players[cur].human;
+  $('stage').innerHTML=`Classic conquest<small>${MAPS[CL.kind||'small'].n} · turn ${CL.turnNo} · ${hum?'your turn':PNAME[cur]+' is playing'}</small>`;
+  $('cbar').innerHTML=CL.players.map((p,i)=>{const o=ownedC(i);return`<div class="pl${i===cur?' cur':''}${p.alive?'':' dead'}"><i style="background:${PCOL[i]}"></i>${PNAME[i]} <b>${o.length}</b> · ${o.reduce((s,t)=>s+t.a,0)}${p.cards.length?' · 🂠'+p.cards.length:''}</div>`}).join('');
+  let st='';const sn=CL.sel>=0?tName(T[CL.sel]):'',tn=CL.tgt>=0?tName(T[CL.tgt]):'';
+  if(CL.over)st=CL.winner===0?'You conquered the map!':CL.winner>=0?PNAME[CL.winner]+' won':'You were knocked out';
+  else if(!hum)st=PNAME[cur]+' is moving…';
+  else if(CL.phase==='reinforce')st=`Place ${CL.reinf} armies on your territories`;
+  else if(CL.phase==='attack')st=CL.pend?'Move armies into your new territory':CL.sel<0?'Tap a glowing territory to attack from':CL.tgt<0?`${sn}: tap an enemy next to it`:`${sn} attacks ${tn}`;
+  else st=CL.fortified?'Armies moved. Tap End turn':CL.sel<0?'Fortify: tap a glowing territory to move armies from it (or End turn)':CL.tgt<0?`From ${sn}: tap a glowing territory to move to`:`${sn} → ${tn}: how many?`;
+  $('cstat').textContent=st;
+  renderMapC();
+  const R=CL.map.regs;
+  if(R.length<=6)$('regions').innerHTML=R.map((g,r)=>{const a=regAll(r);const h=a.length&&a.every(t=>t.owner===a[0].owner)?a[0].owner:-1;return`<span style="background:${h>=0&&h!==NEU?PCOL[h]:'var(--card)'};color:${h>=0&&h!==NEU?'var(--dark)':'var(--ink)'}">${g.n} ${a.length} · +${g.b}</span>`}).join('');
+  else{const mine=R.map((g,r)=>r).filter(r=>regAll(r).every(t=>t.owner===0));$('regions').innerHTML=`<span style="background:var(--card);color:var(--ink)">You hold ${mine.length} of ${R.length} realms${mine.length?' · +'+mine.reduce((s,r)=>s+R[r].b,0):''}</span>`}
+  renderPanelC();
+  const pl=CL.players[0];$('cCardsL').textContent=pl.cards.map(c=>SYM[c]).join(' ')||'none';
+  $('cMain').textContent=CL.phase==='reinforce'?'Auto place':CL.phase==='attack'?'End attack':'End turn';
+  $('cMain').disabled=!hum||CL.busy||CL.over||!!CL.pend;$('cCards').disabled=!hum||CL.busy||CL.phase!=='reinforce'||!findSet(pl.cards);
+  $('cStepL').textContent=CL.phase==='attack'?(CL.blitz===false?'once':'blitz'):'+'+CL.step;$('cStep').firstChild.textContent=CL.phase==='attack'?'Dice':'Place';$('cStep').disabled=!hum||CL.phase==='fortify';
+}
+function reachC(from){const p=CL.terr[from].owner,seen=new Set([from]),q=[from];while(q.length){const t=CL.terr[q.pop()];for(const a of t.adj)if(!seen.has(a)&&CL.terr[a].owner===p){seen.add(a);q.push(a)}}seen.delete(from);return seen}
+const NS='http://www.w3.org/2000/svg';
+let VB=null,FULL=null,POLY=null,BADGE=null;
+function mapBounds(){const M=CL.map;return{x:-3,y:-3,w:HW*(M.cols+.5)+6,h:HR*(1.5*M.rows+.5)+6}}
+function setVB(){if(!VB)return;svg.setAttribute('viewBox',`${VB.x.toFixed(1)} ${VB.y.toFixed(1)} ${VB.w.toFixed(1)} ${VB.h.toFixed(1)}`)}
+function fitView(){if(!CL)return;FULL=mapBounds();VB={...FULL,id:CL.mapId};setVB()}
+function initView(){fitView();if(CL.kind!=='world')return;const box=svg.getBoundingClientRect();if(!box.width)return;const mine=ownedC(0);if(!mine.length)return;
+  const cx=mine.reduce((s,t)=>s+t.bx,0)/mine.length,cy=mine.reduce((s,t)=>s+t.by,0)/mine.length;const w=FULL.w*.5,h=Math.min(FULL.h,w*box.height/box.width);
+  VB={x:Math.min(Math.max(cx-w/2,FULL.x),FULL.x+FULL.w-w),y:Math.min(Math.max(cy-h/2,FULL.y),FULL.y+FULL.h-h),w,h,id:CL.mapId};setVB()}
+function buildMapC(){const M=CL.map,T=CL.terr,C=M.cols,Rw=M.rows,big=M.kind!=='small';svg.dataset.map=CL.mapId;svg.classList.toggle('big',big);$('zoom').hidden=!big;
+  if(!VB||!FULL||VB.id!==CL.mapId){fitView();requestAnimationFrame(()=>initView())}else setVB();
+  let h='<g id="gH">';for(let r=0;r<Rw;r++)for(let c=0;c<C;c++){const t=M.own[r*C+c];if(t<0)continue;const p=hc(c,r);
+    h+=`<polygon class="hx terr t${t}" data-t="${t}" points="${[0,1,2,3,4,5].map(k=>corner(p.x,p.y,k).map(v=>v.toFixed(1)).join(',')).join(' ')}"/>`}
+  h+='</g><g>';
+  for(let r=0;r<Rw;r++)for(let c=0;c<C;c++){const t=M.own[r*C+c];if(t<0)continue;const p=hc(c,r);const dirs=r%2?[[1,0,0],[1,1,1],[0,1,2],[-1,0,3],[0,-1,4],[1,-1,5]]:[[1,0,0],[0,1,1],[-1,1,2],[-1,0,3],[-1,-1,4],[0,-1,5]];
+    for(const [dc,dr,k] of dirs){const a=c+dc,b=r+dr;let u=(a>=0&&b>=0&&a<C&&b<Rw)?M.own[b*C+a]:-2;if(u===t||(u>=0&&u<t))continue;const [x1,y1]=corner(p.x,p.y,k),[x2,y2]=corner(p.x,p.y,(k+1)%6);const rb=u<0||T[u].reg!==T[t].reg;
+      h+=`<line class="${rb?'redge':'edge'}" x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"/>`}}
+  const Wd=FULL.w;for(const [a,b] of M.links){const A=T[a],B=T[b];if(Math.abs(A.bx-B.bx)>Wd/2){const [L,Rr]=A.bx<B.bx?[A,B]:[B,A];h+=`<line class="sea" x1="${L.bx}" y1="${L.by}" x2="${FULL.x}" y2="${L.by}"/><line class="sea" x1="${Rr.bx}" y1="${Rr.by}" x2="${FULL.x+FULL.w}" y2="${Rr.by}"/>`}else h+=`<line class="sea" x1="${A.bx}" y1="${A.by}" x2="${B.bx}" y2="${B.by}"/>`}
+  h+='</g><g id="gB">';
+  for(const t of T){h+=`<g class="badge" data-b="${t.id}"><circle cx="${t.bx}" cy="${t.by}" r="${M.kind==='mega'?5.6:5.4}" fill="#f3ead7"/><text x="${t.bx}" y="${t.by}"></text>${t.name?`<text class="nm" x="${t.bx}" y="${t.by+9}">${t.name}</text>`:''}</g>`}
+  h+='</g>';svg.innerHTML=h;
+  POLY=null}
+function renderMapC(){if(svg.dataset.map!==CL.mapId)buildMapC();const T=CL.terr,hum=CL.players[CL.cur].human;
+  const tg=new Set();if(hum&&!CL.busy&&CL.sel<0&&!CL.pend&&!CL.fortified){if(CL.phase==='attack')T.forEach(t=>{if(t.owner===0&&t.a>=2&&t.adj.some(a=>T[a].owner!==0))tg.add(t.id)});else if(CL.phase==='fortify')T.forEach(t=>{if(t.owner===0&&t.a>=2&&reachC(t.id).size)tg.add(t.id)})}
+  if(hum&&CL.sel>=0&&!CL.pend){if(CL.phase==='attack')T[CL.sel].adj.forEach(a=>{if(T[a].owner!==0)tg.add(a)});else if(CL.phase==='fortify')reachC(CL.sel).forEach(a=>tg.add(a))}
+  if(!POLY){POLY=[];svg.querySelectorAll('#gH polygon').forEach(el=>{const t=+el.dataset.t;(POLY[t]=POLY[t]||[]).push(el)});BADGE=[...svg.querySelectorAll('#gB .badge')]}
+  for(const t of T){const col=t.owner===NEU?(t.reg<0?'#56656a':`hsl(${(t.reg*137)%360} 22% 58%)`):PCOL[t.owner];const ps=POLY[t.id]||[];if(ps.length&&ps[0].getAttribute('fill')!==col)ps.forEach(el=>el.setAttribute('fill',col));
+    const b=BADGE[t.id];const cls='badge'+(tg.has(t.id)?' tg':'')+(t.id===CL.sel||t.id===CL.tgt||(CL.fortified&&CL.lastMove&&CL.lastMove.includes(t.id))?' sel':'');if(b.getAttribute('class')!==cls)b.setAttribute('class',cls);const tx=b.children[1];if(tx.textContent!=String(t.a))tx.textContent=t.a}}
+// ----- zoom and pan for the big maps -----
+{const pts=new Map();let start=null,moved=false;
+ const toMap=(cx,cy)=>{const r=svg.getBoundingClientRect();const s=Math.max(VB.w/r.width,VB.h/r.height);const ox=r.left+(r.width-VB.w/s)/2,oy=r.top+(r.height-VB.h/s)/2;return[VB.x+(cx-ox)*s,VB.y+(cy-oy)*s,s]};
+ const clamp=()=>{const mn=Math.min(FULL.w,FULL.h)/14;if(VB.w>FULL.w*1.05){const k=FULL.w*1.05/VB.w;VB.w*=k;VB.h*=k}if(VB.h>FULL.h*1.6){const k=FULL.h*1.6/VB.h;VB.w*=k;VB.h*=k}if(Math.min(VB.w,VB.h)<mn*1){}VB.x=Math.min(Math.max(VB.x,FULL.x-VB.w*.5),FULL.x+FULL.w-VB.w*.5);VB.y=Math.min(Math.max(VB.y,FULL.y-VB.h*.5),FULL.y+FULL.h-VB.h*.5)};
+ const zoomAt=(cx,cy,f)=>{const [mx,my]=toMap(cx,cy);const nw=Math.max(VB.w*f,60);const k=nw/VB.w;VB.x=mx-(mx-VB.x)*k;VB.y=my-(my-VB.y)*k;VB.w*=k;VB.h*=k;clamp();setVB()};
+ svg.addEventListener('pointerdown',e=>{if(!svg.classList.contains('big'))return;pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size===1){start={x:e.clientX,y:e.clientY,vb:{...VB}};moved=false}else{const [a,b]=[...pts.values()];start={pinch:Math.hypot(a[0]-b[0],a[1]-b[1]),vb:{...VB},cx:(a[0]+b[0])/2,cy:(a[1]+b[1])/2};moved=true}});
+ svg.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId)||!start)return;pts.set(e.pointerId,[e.clientX,e.clientY]);
+   if(pts.size===1&&!start.pinch){const dx=e.clientX-start.x,dy=e.clientY-start.y;if(Math.hypot(dx,dy)>8)moved=true;if(!moved)return;const r=svg.getBoundingClientRect();const s=Math.max(start.vb.w/r.width,start.vb.h/r.height);VB.x=start.vb.x-dx*s;VB.y=start.vb.y-dy*s;clamp();setVB()}
+   else if(pts.size>=2&&start.pinch){const [a,b]=[...pts.values()];const d=Math.hypot(a[0]-b[0],a[1]-b[1]);VB={...start.vb};zoomAt(start.cx,start.cy,start.pinch/Math.max(d,1))}});
+ const up=e=>{pts.delete(e.pointerId);if(pts.size===0)start=null;else if(pts.size===1){const [a]=[...pts.values()];start={x:a[0],y:a[1],vb:{...VB}}}};
+ svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
+ svg.addEventListener('click',e=>{if(moved){e.stopImmediatePropagation();moved=false}},true);
+ svg.addEventListener('wheel',e=>{if(!svg.classList.contains('big'))return;e.preventDefault();zoomAt(e.clientX,e.clientY,e.deltaY>0?1.15:1/1.15)},{passive:false});
+ $('zIn').onclick=()=>{const r=svg.getBoundingClientRect();zoomAt(r.left+r.width/2,r.top+r.height/2,1/1.5)};
+ $('zOut').onclick=()=>{const r=svg.getBoundingClientRect();zoomAt(r.left+r.width/2,r.top+r.height/2,1.5)};
+ $('zFit').onclick=()=>fitView();}
+function renderPanelC(){const el=$('cpanel');const hum=CL.players[CL.cur].human;let h='';
+  if(hum&&!CL.busy&&CL.pend){const {from,to,min}=CL.pend,max=CL.terr[from].a-1;const half=Math.max(min,Math.ceil(max/2));
+    h=`<span class="lbl">Move armies: at least ${min}, up to ${max}</span><button class="btn" data-mv="${min}">${min}</button>${half>min&&half<max?`<button class="btn" data-mv="${half}">${half}</button>`:''}${max>min?`<button class="btn main" data-mv="${max}">All ${max}</button>`:''}`}
+  else if(hum&&!CL.busy&&CL.phase==='attack'&&CL.tgt>=0){const a=CL.terr[CL.sel],d=CL.terr[CL.tgt];
+    h=`<span class="lbl">${a.a} attack ${d.a}</span><button class="btn" id="pRoll">Roll</button><button class="btn main" id="pBlitz">Blitz</button><button class="btn" id="pX">Cancel</button>`}
+  else if(hum&&!CL.busy&&CL.phase==='fortify'&&CL.tgt>=0){const max=CL.terr[CL.sel].a-1,half=Math.ceil(max/2);
+    h=`<span class="lbl">Move armies from ${CL.terr[CL.sel].a} (1 must stay)</span>${max>1?'<button class="btn" data-fv="1">1</button>':''}${half>1&&half<max?`<button class="btn" data-fv="${half}">${half}</button>`:''}<button class="btn main" data-fv="${max}">${max>1?'All '+max:'Move 1'}</button><button class="btn" id="pX">Cancel</button>`}
+  el.innerHTML=h;
+  el.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>moveIn(+b.dataset.mv));
+  el.querySelectorAll('[data-fv]').forEach(b=>b.onclick=()=>{audio();const n=+b.dataset.fv;CL.terr[CL.sel].a-=n;CL.terr[CL.tgt].a+=n;sfx('deal');CL.lastMove=[CL.sel,CL.tgt];CL.sel=CL.tgt=-1;CL.fortified=true;toast('Moved '+n+(n>1?' armies':' army'));saveC();renderC()});
+  if($('pRoll'))$('pRoll').onclick=()=>humanFight(false);if($('pBlitz'))$('pBlitz').onclick=()=>humanFight(true);
+  if($('pX'))$('pX').onclick=()=>{CL.tgt=-1;renderC()}}
+// ----- human input -----
+function clickC(id){if(CL.over||CL.busy||!CL.players[CL.cur].human||CL.pend)return;const t=CL.terr[id];
+  if(CL.phase==='reinforce'){if(t.owner!==0){toast('Place armies on your own territories');return}const n=CL.step==='All'?CL.reinf:Math.min(CL.step,CL.reinf);t.a+=n;CL.reinf-=n;sfx('tick');
+    if(CL.reinf<=0){CL.phase='attack';toast('Attack! Tap one of your territories')}saveC();renderC();return}
+  if(CL.phase==='attack'){if(t.owner===0){if(t.a<2){toast('Needs at least 2 armies to attack');return}CL.sel=id;CL.tgt=-1;sfx('tick');renderC();return}
+    if(CL.sel<0){toast('First tap one of your territories');return}if(!CL.terr[CL.sel].adj.includes(id)){toast('Not next to your selected territory');return}
+    CL.tgt=id;sfx('tick');renderC();return}
+  if(CL.phase==='fortify'){if(CL.fortified){toast('One move per turn. Tap End turn');return}if(t.owner!==0){toast('Fortify moves armies between your own territories');return}if(CL.sel<0||CL.sel===id){if(CL.sel===id){CL.sel=CL.tgt=-1;renderC();return}if(t.a<2){toast('Needs at least 2 armies to move');return}if(!reachC(id).size){toast('No territory of yours is connected to it');return}CL.sel=id;CL.tgt=-1;sfx('tick');renderC();return}
+    if(!reachC(CL.sel).has(id)){if(t.a>=2){CL.sel=id;CL.tgt=-1;renderC()}else toast('Not connected through your land');return}CL.tgt=id;sfx('tick');renderC()}}
+$('cMain').onclick=()=>{audio();if(CL.busy||CL.pend)return;
+  if(CL.phase==='reinforce'){autoPlace(0,CL.reinf);CL.reinf=0;CL.phase='attack';sfx('deal');saveC();renderC()}
+  else if(CL.phase==='attack'){CL.phase='fortify';CL.sel=CL.tgt=-1;saveC();renderC()}
+  else endTurnC()};
+$('cCards').onclick=()=>{audio();const v=tradeC(0);if(v){CL.reinf+=v;toast('Cards traded: +'+v+' armies');sfx('coin');saveC();renderC()}};
+$('cStep').onclick=()=>{audio();if(CL.phase==='attack'){CL.blitz=CL.blitz===false;}else CL.step=CL.step===1?5:CL.step===5?'All':1;renderC()};
+function autoPlace(p,n){const T=CL.terr;const b=ownedC(p).filter(t=>t.adj.some(a=>T[a].owner!==p));const list=b.length?b:ownedC(p);
+  const sc=t=>Math.max(...t.adj.filter(a=>T[a].owner!==p).map(a=>t.a-T[a].a),-99);list.sort((x,y)=>sc(y)-sc(x));
+  for(let k=0;k<n;k++)list[k<Math.ceil(n*.6)?0:ri(Math.min(3,list.length))].a++}
+// ----- battle -----
+function roundC(a,d){const ad=Math.min(3,a.a-1),dd=Math.min(2,d.a);const av=[...Array(ad)].map(()=>1+ri(6)).sort((x,y)=>y-x),dv=[...Array(dd)].map(()=>1+ri(6)).sort((x,y)=>y-x);const res=[];
+  for(let k=0;k<Math.min(ad,dd);k++){if(av[k]>dv[k]){d.a--;res.push(1)}else{a.a--;res.push(0)}}return{av,dv,res,ad}}
+function showRoll(r){const f=$('fight');f.hidden=false;f.innerHTML=`<div class="side">${r.av.map((v,k)=>`<span class="fd roll ${r.res[k]===1?'win':r.res[k]===0?'lose':''}">${v}</span>`).join('')}</div><span class="vs">vs</span><div class="side">${r.dv.map((v,k)=>`<span class="fd def roll ${r.res[k]===0?'win':r.res[k]===1?'lose':''}">${v}</span>`).join('')}</div>`}
+async function fightC(a,d,blitz,speed){let last=null;do{last=roundC(a,d);showRoll(last);sfx(last.res.includes(1)?'hit':'bad');renderMapC();await wait(speed)}while(blitz&&d.a>0&&a.a>1);
+  return{won:d.a<=0,min:last?last.ad:1}}
+async function humanFight(blitz){const a=CL.terr[CL.sel],d=CL.terr[CL.tgt];if(a.a<2)return;CL.busy=true;renderC();
+  const r=await fightC(a,d,blitz&&CL.blitz!==false,300);CL.busy=false;$('fight').hidden=true;
+  if(r.won){const prev=d.owner;d.owner=0;d.a=0;CL.captured=true;sfx('cap');CL.pend={from:a.id,to:d.id,min:Math.min(r.min,a.a-1)};afterCapture(0,prev);if(a.a-1<=CL.pend.min){moveIn(a.a-1);return}}
+  else if(a.a<2){CL.tgt=-1;CL.sel=-1;toast('Attack stopped: only 1 army left')}
+  saveC();renderC()}
+function moveIn(n){const {from,to}=CL.pend;n=Math.max(1,Math.min(n,CL.terr[from].a-1));CL.terr[from].a-=n;CL.terr[to].a+=n;CL.pend=null;CL.sel=CL.terr[to].a>=2?to:-1;CL.tgt=-1;sfx('deal');saveC();renderC();checkOverC()}
+function afterCapture(p,prev){if(prev>=0&&prev!==NEU&&!ownedC(prev).length){CL.players[prev].alive=false;const pl=CL.players[p];pl.cards.push(...CL.players[prev].cards);CL.players[prev].cards=[];
+    toast((p===0?'You':PNAME[p])+' knocked out '+(prev===0?'you':PNAME[prev])+'!');sfx('region');
+    while(pl.cards.length>=6){const v=tradeC(p);if(!v)break;autoPlace(p,v)}}
+  checkOverC()}
+function checkOverC(){if(CL.over)return true;const alive=CL.players.map((p,i)=>i).filter(i=>CL.players[i].alive);
+  if(!CL.players[0].alive||alive.length===1){CL.over=true;CL.pend=null;CL.winner=alive.length===1?alive[0]:-1;saveC();renderC();
+    setTimeout(()=>{sfx(CL.winner===0?'win':'lose');modal(`<h2>${CL.winner===0?'Victory!':'Defeat'}</h2><p>${CL.winner===0?(CL.kind==='mega'?'Every rival is gone after ':'You hold every territory after ')+CL.turnNo+' turns.':'Your last territory has fallen on turn '+CL.turnNo+'.'}</p><div class="row"><button class="btn main" id="mAg">Play again</button><button class="btn" id="mMn">Menu</button></div>`);
+      $('mAg').onclick=()=>{closeModal();newClassic(CL.n,CL.kind)};$('mMn').onclick=menuCard},500);return true}return false}
+function endTurnC(){if(CL.over)return;const p=CL.cur;if(CL.captured&&CL.deck.length)CL.players[p].cards.push(CL.deck.pop());
+  const nx=nextAlive(p);if(nx<=p)CL.turnNo++;CL.cur=nx;saveC();startTurnC()}
+// ----- AI -----
+async function aiTurn(){if(CL.busy)return;CL.busy=true;const p=CL.cur,T=CL.terr,pl=CL.players[p];const big=CL.terr.length>60,sp=big?70:220,me=CL;
+  try{
+  while(findSet(pl.cards)&&(pl.cards.length>=5||R()<.6))CL.reinf+=tradeC(p);
+  renderC();await wait(sp);if(CL!==me)return;
+  // reinforce toward the best target
+  const want=e=>{if(e.reg<0)return e.owner===0?.8:.3;const a=regAll(e.reg);return a.filter(t=>t.owner===p).length/a.length*4+(e.owner===0?.5:0)};
+  let best=null,bs=-1e9;for(const t of ownedC(p))for(const a of t.adj){const e=T[a];if(e.owner===p)continue;const s=t.a-e.a+want(e);if(s>bs){bs=s;best=t}}
+  if(best){const k=Math.ceil(CL.reinf*.7);best.a+=k;CL.reinf-=k}autoPlace(p,CL.reinf);CL.reinf=0;CL.phase='attack';renderC();await wait(sp*2);if(CL!==me)return;
+  let caps=0;const capMax=big?6+CL.turnNo:3+Math.floor(CL.turnNo/2);for(let n=0;n<40&&!CL.over&&caps<capMax;n++){let pr=null,ps=-1e9;
+    for(const t of ownedC(p)){if(t.a<3)continue;for(const a of t.adj){const e=T[a];if(e.owner===p)continue;if(t.a<e.a+3&&!(e.a===1&&t.a>=3))continue;const s=(t.a-e.a)+want(e)*2;if(s>ps){ps=s;pr=[t,e]}}}
+    if(!pr)break;const [s,e]=pr;CL.sel=s.id;CL.tgt=e.id;renderMapC();await wait(sp);if(CL!==me)return;
+    const r=await fightC(s,e,true,sp*.8);if(CL!==me)return;$('fight').hidden=true;
+    let prev=-1;if(r.won){caps++;prev=e.owner;e.owner=p;CL.captured=true;const front=s.adj.some(a=>T[a].owner!==p&&a!==e.id);const mv=front?Math.max(r.min,Math.floor((s.a-1)/2)):s.a-1;const n=Math.max(1,Math.min(mv,s.a-1));s.a-=n;e.a=n;sfx('cap')}
+    CL.sel=CL.tgt=-1;renderC();if(r.won)afterCapture(p,prev);await wait(sp);if(CL!==me)return}
+  // fortify: biggest interior stack to a border neighbour
+  if(!CL.over){const inner=ownedC(p).filter(t=>t.a>1&&t.adj.every(a=>T[a].owner===p)).sort((x,y)=>y.a-x.a)[0];
+    if(inner){const reach=[...reachC(inner.id)].map(i=>T[i]).filter(t=>t.adj.some(a=>T[a].owner!==p));if(reach.length){const to=reach.sort((x,y)=>x.a-y.a)[0];to.a+=inner.a-1;inner.a=1;renderC();await wait(sp);if(CL!==me)return}}}
+  }catch(err){console.error(err)}
+  CL.busy=false;if(!CL.over)endTurnC()}
+function saveC(){try{localStorage.setItem('ov_classic',JSON.stringify(CL))}catch(e){}}
+// ---------- save ----------
+function save(){try{localStorage.setItem('ov_run',JSON.stringify({S,G}))}catch(e){}}
+window.claude?.hot?.snapshot?.(()=>({S,G,CL,MODE}));
+function boot(d){let s=d&&d.S?d:null;if(!s){try{s=JSON.parse(localStorage.getItem('ov_run')||'null')}catch(e){}}
+  try{CL=d&&d.CL?d.CL:JSON.parse(localStorage.getItem('ov_classic')||'null');if(CL&&!CL.map)CL=null;MODE=(d&&d.MODE)||localStorage.getItem('ov_mode')||'run'}catch(e){}
+  if(MODE==='classic'&&CL){if(s&&s.S&&s.G){S=s.S;G=s.G}else newRun();CL.busy=false;setMode('classic');renderC();if(CL.over)menuCard();else resumeC();return}
+  MODE='run';setMode('run');
+  if(s&&s.S&&s.G){S=s.S;G=s.G;ui.busy=false;render();if(S.phase==='shop')shopCard();else if(S.phase==='lost')lose();else if(S.phase==='won')menuCard()}
+  else{newRun();menuCard()}}
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??null);
+window.__ov={get S(){return S},get G(){return G},get CL(){return CL},get busy(){return ui.busy}};
+}
+</script>
+</body>
+</html>
