@@ -10,7 +10,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Overrun!</title>
-<meta name="claude:search" content="Overrun! is a territory-conquest score roguelike playable on a phone. You roll army dice to capture territories on a small generated hex map; long capture chains and whole regions multiply your Heat, and each banked turn scores points times Heat against a target. Between maps you buy generals, orders and special dice, and every third map is a boss. It also has a classic conquest mode on a small hex map, a 42-territory hex world map or a giant all-hex map, against one to three AI rivals with reinforcements, dice battles, fortify moves and card set trading. Coral, sand and deep teal war-map look.">
+<meta name="claude:search" content="Overrun! is a phone strategy game with two modes. In the score roguelike you roll army dice to take territories on a small hex map, where capture chains and whole regions multiply your Heat towards a target, and you buy generals, orders and special dice between maps. Classic conquest is a full-map war against one to five AI rivals on a small, world or giant hex map. Two tutorial campaigns of six guided lessons teach each mode. Coral, sand and deep teal war-map look.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -135,6 +135,25 @@ button{font:inherit;color:inherit;cursor:pointer}
 .modes .btn{height:auto;min-height:52px;padding:6px 4px}
 .setup{display:grid;gap:8px;margin-top:10px}.setup label{display:grid;gap:3px;font-size:15px;font-weight:700;opacity:.9}
 .setup select{font:600 17px 'Barlow Condensed',sans-serif;background:var(--card);color:var(--ink);border:2px solid var(--line);border-radius:10px;padding:8px}
+#coach{background:var(--sand);color:var(--dark);border-radius:12px;padding:8px 12px;border-bottom:3px solid var(--line)}
+#coach,.tc{display:flex;gap:10px;align-items:center}
+#coach p,.tc p{flex:1;margin:0!important;font-size:18px;line-height:1.22;font-weight:600}
+.tc{background:var(--sand);color:var(--dark);border-radius:12px;padding:8px 12px;margin-bottom:12px}
+#coach b[style],.tc b[style]{color:#b8320f!important}
+.cf{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:14px;font-weight:700}
+.cf span{opacity:.75}.cf .btn{height:44px;min-width:76px;margin:0 0 2px;box-shadow:0 3px 0 #a93a20}
+#coach.nud{animation:shake .4s}
+.tp{outline:3px solid var(--gold)!important;outline-offset:2px;animation:tpp .7s infinite alternate}
+@keyframes tpp{to{outline-offset:5px}}
+#gT{pointer-events:none}#gT circle{fill:none;stroke:var(--gold);stroke-width:1.8;animation:tgr .7s infinite alternate}#gT path{fill:var(--gold);stroke:var(--dark);stroke-width:.8;animation:tga .7s infinite alternate}
+@keyframes tgr{to{stroke-width:.8}}@keyframes tga{to{transform:translateY(-3px)}}
+.tut #mapWrap{container-type:size}.tut #map{width:min(100cqw,calc(100cqh*.928))}
+.tut #regions{min-height:0}
+@media(max-height:600px){#coach p,.tc p{font-size:16px}.tut #cstat{display:none}.tut #cpanel .btn{height:40px;font-size:16px;min-width:44px}.tut #regions{font-size:12px;gap:3px}}
+.tut #toast{top:calc(var(--sat) + 4px)}
+.tl{display:grid;gap:7px;margin:10px 0}.tl .btn{height:auto;min-height:54px;padding:6px 10px;display:flex;align-items:center;gap:10px;text-align:left}
+.tl i{flex:none;width:30px;height:30px;border-radius:50%;background:var(--ink);color:var(--dark);display:grid;place-items:center;font-style:normal;font-size:18px}
+.modes.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media(max-height:700px){.die{width:40px;height:40px}.btn{height:46px}.box b{font-size:20px}#calc{font-size:22px;min-height:30px}}
 </style>
@@ -142,6 +161,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <body>
 <div id="app">
   <div id="top"><div id="stage">Overrun!<small>Conquest roguelike</small></div><span class="pill" id="money">$4</span><button class="ib" id="mute" aria-label="Sound">♪</button><button class="ib" id="menu" aria-label="Menu">≡</button></div>
+  <div id="coach" aria-live="polite" hidden></div>
   <div id="bar">
     <div class="box" id="tgt"><span>Target</span><b id="target">0</b></div>
     <div class="box"><span>Score</span><b id="score">0</b><div id="meter"><i></i></div></div>
@@ -263,7 +283,7 @@ const has=id=>S.gens.some(g=>g.id===id);
 const sumG=k=>S.gens.reduce((s,g)=>s+(gd(g.id)[k]||0),0);
 function newRun(){S={ante:1,round:0,money:4,gens:[],orders:[],lv:{cap:1,reg:1},dice:[],nid:1,phase:'map',bosses:shuffle(BOSSES.map(b=>b.id)),best:0,total:0,shop:null};
   for(let k=0;k<10;k++)S.dice.push({id:S.nid++,ed:''});startMap()}
-function startMap(){
+function startMap(){if(TUT){TUT.marched=true;render();return}
   const boss=S.round===2?S.bosses[(S.ante-1)%S.bosses.length]:null;
   const nT=12+Math.min(3,Math.floor(S.ante/3));const m=genMap(nT,4);
   const terr=m.T.map(t=>({...t,mine:false,g:1+ri(2)+Math.floor(S.ante/2)+(R()<.25?1:0)}));
@@ -276,14 +296,14 @@ function startMap(){
   if(boss){const b=BOSSES.find(x=>x.id===boss);setTimeout(()=>toast(b.n+': '+b.d),300)}
 }
 function newTurn(){G.turn={pts:0,heat:1,mul:1,chain:0,fights:0};G.hand=[];drawDice(G.hs);G.fresh=true}
-function drawDice(n){const inHand=new Set(G.hand);const pool=shuffle(S.dice.map(d=>d.id).filter(id=>!inHand.has(id)&&!(G.spent||[]).includes(id)));G.hand.push(...pool.slice(0,n));G.fresh=true}
+function drawDice(n){const inHand=new Set(G.hand);const pool=shuffle(S.dice.map(d=>d.id).filter(id=>!inHand.has(id)&&!(G.spent||[]).includes(id)));if(TUT&&TUT.draw)pool.sort((a,b)=>TUT.draw.includes(b)-TUT.draw.includes(a));G.hand.push(...pool.slice(0,n));G.fresh=true}
 const D=id=>S.dice.find(d=>d.id===id);
 // ---------- render ----------
 const svg=$('map');
 function render(){
   if(MODE==='classic'){renderC();return}
   if(svg.dataset.map){svg.dataset.map='';svg.setAttribute('viewBox','-2 -2 134 144');svg.classList.remove('big');$('zoom').hidden=true}
-  $('stage').innerHTML=`Ante ${S.ante}/8<small>${RN[S.round]}${G.boss?' · '+BOSSES.find(b=>b.id===G.boss).n:''}</small>`;
+  $('stage').innerHTML=TUT?tHead():`Ante ${S.ante}/8<small>${RN[S.round]}${G.boss?' · '+BOSSES.find(b=>b.id===G.boss).n:''}</small>`;
   $('money').textContent='$'+S.money;$('target').textContent=G.target.toLocaleString();$('score').textContent=G.score.toLocaleString();
   $('meter').firstChild.style.width=Math.min(100,G.score/G.target*100)+'%';$('turns').textContent=G.turns;
   $('redL').textContent=G.redeploys+' left';$('ordL').textContent=S.orders.length+'/2';
@@ -323,15 +343,15 @@ $('hand').addEventListener('click',e=>{const b=e.target.closest('.die');if(!b||u
 $('redep').onclick=()=>{if(!ui.sel.length||G.redeploys<=0)return;audio();G.hand=G.hand.filter(id=>!ui.sel.includes(id));const n=ui.sel.length;ui.sel=[];G.redeploys--;drawDice(n);sfx('deal');save();render()};
 $('bank').onclick=()=>bank();
 $('orders').onclick=()=>{audio();orderMenu()};
-$('menu').onclick=()=>{audio();menuCard()};
+$('menu').onclick=()=>{audio();if(!TUT)menuCard();else if(!TUT.ended)tutPause()};
 $('mute').onclick=()=>{muted=!muted;$('mute').textContent=muted?'×':'♪';try{localStorage.setItem('ov_mute',muted?'1':'')}catch(e){}if(!muted){audio();sfx('tick')}};
 $('gens').addEventListener('click',e=>{const b=e.target.closest('.gn');if(!b)return;if(b.dataset.g!=null){const g=S.gens[+b.dataset.g],d=gd(g.id);toast(d.n+': '+d.d.replace('{v}',g.v||0))}else orderMenu()});
 // ---------- fight ----------
-function rollDie(d){let v=1+ri(6);if(d.ed==='loaded'&&v===1)v=1+ri(6);if(d.ed==='lucky')v=Math.max(v,1+ri(6));return v}
+function rollDie(d){let v=d6(1);if(d.ed==='loaded'&&v===1)v=d6(1);if(d.ed==='lucky')v=Math.max(v,d6(1));return v}
 async function attack(t){ui.busy=true;ui.sel=[];ui.air=false;render();
   const fightEl=$('fight');fightEl.hidden=false;const iron=has('iron')&&G.turn.fights===0;G.turn.fights++;
   const g0=t.g;let g=t.g;const ddice=G.boss==='wall'?3:2;
-  while(g>0&&G.hand.length){const att=G.hand.slice(0,3).map(D);const av=att.map(rollDie);const dv=[...Array(Math.min(ddice,g))].map(()=>1+ri(6));
+  while(g>0&&G.hand.length){const att=G.hand.slice(0,3).map(D);const av=att.map(rollDie);const dv=[...Array(Math.min(ddice,g))].map(()=>d6(0));
     const ao=att.map((d,i)=>({d,v:av[i]})).sort((a,b)=>b.v-a.v);const dvs=dv.slice().sort((a,b)=>b-a);const res=[];
     for(let k=0;k<Math.min(ao.length,dvs.length);k++){const a=ao[k];const win=a.v>dvs[k]||(a.v===dvs[k]&&(a.d.ed==='iron'||iron));
       if(win){g-=(a.d.ed==='blast'&&a.v===6)?2:1;if(a.d.ed==='gold')S.money++;res.push(1)}else{G.hand=G.hand.filter(id=>id!==a.d.id);(G.spent=G.spent||[]).push(a.d.id);res.push(0)}}
@@ -376,14 +396,14 @@ function flashGen(g){const k=S.gens.indexOf(g),el=$('gens').children[k];if(!el)r
 function shake(){const a=$('app');a.classList.remove('shk');void a.offsetWidth;a.classList.add('shk')}
 let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2200)}
 // ---------- end of map, shop ----------
-function winMap(){sfx('win');const base=[3,4,5][S.round],left=G.turns,interest=Math.min(5,Math.floor(S.money/5)),extra=sumG('cash');const earned=base+left+interest+extra;S.money+=earned;
+function winMap(){if(TUT){TUT.won=true;sfx('win');return}sfx('win');const base=[3,4,5][S.round],left=G.turns,interest=Math.min(5,Math.floor(S.money/5)),extra=sumG('cash');const earned=base+left+interest+extra;S.money+=earned;
   const last=S.ante===8&&S.round===2;S.phase=last?'won':'shop';if(!last)S.shop=rollShop();save();
   modal(`<h2>${last?'Total victory!':'Map won'}</h2><p><b>${G.score.toLocaleString()}</b> of ${G.target.toLocaleString()}</p>
   <p>Reward $${base} · turns left $${left} · interest $${interest}${extra?' · generals $'+extra:''}</p><p style="font-size:28px;font-weight:800">+$${earned}</p>
   ${last?`<p>Best turn: ${S.best.toLocaleString()}. Total scored: ${S.total.toLocaleString()}.</p>`:''}
   <div class="row"><button class="btn main" id="mGo">${last?'New run':'Go to the war tent'}</button></div>`);
   $('mGo').onclick=()=>{audio();if(last){newRun();closeModal()}else shopCard()}}
-function lose(){S.phase='lost';save();sfx('lose');
+function lose(){if(TUT){TUT.lost=true;return}S.phase='lost';save();sfx('lose');
   modal(`<h2>Defeated</h2><p>You scored ${G.score.toLocaleString()} of ${G.target.toLocaleString()} on Ante ${S.ante}, ${RN[S.round].toLowerCase()}.</p><p>Best turn: ${S.best.toLocaleString()}. Total scored: ${S.total.toLocaleString()}.</p>
   <div class="row"><button class="btn main" id="mNew">New run</button></div>`);$('mNew').onclick=()=>{audio();newRun();closeModal()}}
 function rollShop(){const own=new Set(S.gens.map(g=>g.id));const pool=shuffle(GENS.filter(g=>!own.has(g.id)));return{items:[...pool.slice(0,2).map(g=>({k:'g',id:g.id})),{k:'o',id:pick(ORDERS).id},{k:'d',id:pick(DICE).id}],reroll:2}}
@@ -415,7 +435,10 @@ function orderMenu(){if(!S.orders.length){toast('No orders. Buy them in the war 
     S.orders.splice(k,1);sfx('big');save();closeModal();render()});
   $('mX').onclick=closeModal}
 function menuCard(){modal(`<h1>Overrun!</h1><p>Conquest games for your phone. Prototype, made with Claude.</p>
-  <h2 style="margin-top:12px">Roguelike run</h2>
+  <h2 style="margin-top:12px">Tutorial campaigns</h2>
+  <p class="mini">New here? Short guided lessons for each game.</p>
+  <div class="modes two">${['c','r'].map(c=>{const k=TDONE[c].length,n=CAMP[c].L.length;return`<button class="btn${k?'':' main'}" data-tc="${c}">${CAMP[c].n}<small>${k>=n?'✓ complete':k?k+' of '+n+' lessons done':n+' lessons'}</small></button>`}).join('')}</div>
+  <h2 style="margin-top:16px">Roguelike run</h2>
   <div class="row" style="margin-top:4px">${S&&S.phase!=='lost'&&S.phase!=='won'?'<button class="btn main" id="mC">Continue run</button>':''}<button class="btn" id="mN">New run</button></div>
   <h2 style="margin-top:16px">Classic conquest</h2>
   <p class="mini">Take the whole map from rival armies. Reinforce, attack, fortify, trade card sets.</p>
@@ -446,6 +469,7 @@ function menuCard(){modal(`<h1>Overrun!</h1><p>Conquest games for your phone. Pr
   </ul>
   </ul></details>
   `);
+  $('card').querySelectorAll('[data-tc]').forEach(b=>b.onclick=()=>{audio();tutHome(b.dataset.tc)});
   if($('mC'))$('mC').onclick=()=>{audio();closeModal();setMode('run');render();if(S.phase==='shop')shopCard()};$('mN').onclick=()=>{audio();setMode('run');newRun();closeModal()};
   if($('mCC'))$('mCC').onclick=()=>{audio();closeModal();setMode('classic');renderC();if(!CL.busy)resumeC()};
   $('mStart').onclick=()=>{audio();closeModal();newClassic(SETUP.riv+1,MAPPICK)};
@@ -478,7 +502,7 @@ const SEQS=[['4, 6, 8, 10, 12, 15, 20…',i=>i<6?[4,6,8,10,12,15][i]:15+5*(i-5)]
 let SETUP={start:2,haz:0,seq:0,riv:2};try{Object.assign(SETUP,JSON.parse(localStorage.getItem('ov_setup')||'{}'))}catch(e){}let MAPPICK='small';try{MAPPICK=localStorage.getItem('ov_map')||'small'}catch(e){}
 const WORLD={"c":66,"r":33,"o":".........1..1.111.2222222222......................K.......................111111111...2222222..............J....KKKKKLLLL..L.........00000.11111.111.11..2222222......?????...JKKKKKKKKLLLLLLLMMMM.M..0000001111111111.11..222..===....?????CCCJJJKKKKKKKLLLLLLLMMMMMM...0000011111111...55...22........?????CCCCJJJJKKKKKKLLLLLLLMMMMMM...0....11133334...55...........>.??.?CCCCCJJJJKKKKKKLLLLLL...M............333333444.5555........>>>>AAACCCCCJJJJJKKKNNNNLLLLL..M............3333344445555..........>>AAAACCCCCJQQQQNNNNNNNNLLLL................666334444555...........@@AABBBCCCQQQQQQNNNNNNNLLL.................6666477775...........@@@@BBBBBBCCQQQQQQNNNNNNLL....................666677777...........@@@..BBSSSSSSQQQQQNNNNOOOL.PP.................66677777.............DDD....RSSSSSQQQTNOOOOO..PP...................6888777............DDDDDEEEERRSSSSTTTTOOOOOO......................888...............DDDDDDEEE.RR.SSTTTTTUOOOO.........................8...............DDDDDDEEEERRRR..TTTTUUUOO.........................8...............DDDDDEEEERRRR...TTT.UUU...........................................DDDDDDEEEERRR....T...UUU..........................................DDDDGGGEFFFF.....T....U................................9999........DDDGGGGGFFFF.....T...................................99999............GGGGFFF...........VV.............................99999;;..........GGGGFF...........VVVVV...........................:::9;;;;.........GGGGF............VVVVWWWWW........................:::;;;;;.........GGGGH............VVVV..WW........................:::;;;;.........GGGGHH................W.W..........................::;;;;.........HHHHHH.I.............XXWWW.........................::;;;;.........HHHHH.I............XXXXYYY.........................<<<;;...........HHHH.I............XXXXYYYY........................<<<<............HHH...............XXXXYYYY........................<<<<.............HH...............XXXXYYYY.......................<<<<...............................X...YYY.........................<<......................................Y........................<<................................................................<<...............................................","n":["Alaska","Yukon","Greenland","Prairies","Ontario","Quebec","Pacific States","Atlantic States","Mexico","Gran Colombia","Andes","Brazil","Pampas","Iceland","Britain","Scandinavia","Iberia & Gaul","Central Europe","Balkans","Russia","Maghreb","Egypt","Horn of Africa","Congo","Southern Africa","Madagascar","Ural","Siberia","Yakutia","Kamchatka","Mongolia","China","Japan","Turan","Arabia","Persia","India","Indochina","Indonesia","New Guinea","West Australia","East Australia"],"g":[0,0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,2,2,2,3,3,3,3,3,3,4,4,4,4,4,4,4,4,4,4,4,4,5,5,5,5],"R":[["North America",5],["South America",2],["Europe",5],["Africa",3],["Asia",7],["Oceania",2]],"l":[[0,29],[2,5],[1,2],[13,14],[13,15],[11,20],[18,21],[24,25],[22,25],[29,32],[31,32],[37,38],[38,40],[8,9],[18,20]]};
 const MAPS={small:{n:'Small hex',d:'16 territories, quick'},world:{n:'World',d:'42 territories, 6 continents'},mega:{n:'Mega hex',d:'big realms, narrow passes'}};
-function setMode(m){if(m)MODE=m;const cl=MODE==='classic';['bar','calc','gens','hand','acts','money'].forEach(i=>$(i).hidden=cl);['cbar','cstat','cpanel','cacts'].forEach(i=>$(i).hidden=!cl);if(!cl)$('zoom').hidden=true;try{localStorage.setItem('ov_mode',MODE)}catch(e){}}
+function setMode(m){if(m)MODE=m;const cl=MODE==='classic';['bar','calc','gens','hand','acts','money'].forEach(i=>$(i).hidden=cl);['cbar','cstat','cpanel','cacts'].forEach(i=>$(i).hidden=!cl);if(!cl)$('zoom').hidden=true;if(!TUT)try{localStorage.setItem('ov_mode',MODE)}catch(e){}}
 function nbM(c,r,C,Rw){const o=r%2?[[1,0],[-1,0],[0,-1],[1,-1],[0,1],[1,1]]:[[1,0],[-1,0],[-1,-1],[0,-1],[-1,1],[0,1]];return o.map(([dc,dr])=>[c+dc,r+dr]).filter(([a,b])=>a>=0&&b>=0&&a<C&&b<Rw)}
 // build territories from a cell->territory array
 function buildTerr(own,C,Rw,nT,reg,links,names){const T=[...Array(nT)].map((_,i)=>({id:i,reg:reg[i],adj:new Set(),cells:[],owner:NEU,a:1,name:names?names[i]:''}));
@@ -593,7 +617,7 @@ function startTurnC(){if(CL.over)return;const p=CL.cur;CL.phase='reinforce';CL.r
 function resumeC(){if(CL&&!CL.over&&!CL.players[CL.cur].human){CL.busy=false;aiTurn()}}
 // ----- render -----
 function renderC(){const T=CL.terr,cur=CL.cur,hum=CL.players[cur].human;
-  $('stage').innerHTML=`Classic conquest<small>${MAPS[CL.kind||'small'].n} · turn ${CL.turnNo} · ${hum?'your turn':PNAME[cur]+' is playing'}</small>`;
+  $('stage').innerHTML=TUT?tHead():`Classic conquest<small>${MAPS[CL.kind||'small'].n} · turn ${CL.turnNo} · ${hum?'your turn':PNAME[cur]+' is playing'}</small>`;
   $('cbar').innerHTML=CL.players.map((p,i)=>{const o=ownedC(i);return`<div class="pl${i===cur?' cur':''}${p.alive?'':' dead'}"><i style="background:${PCOL[i]}"></i>${PNAME[i]} <b>${o.length}</b> · ${o.reduce((s,t)=>s+t.a,0)}${p.cards.length?' · 🂠'+p.cards.length:''}</div>`}).join('');
   let st='';const sn=CL.sel>=0?tName(T[CL.sel]):'',tn=CL.tgt>=0?tName(T[CL.tgt]):'';
   if(CL.over)st=CL.winner===0?'You conquered the map!':CL.winner>=0?PNAME[CL.winner]+' won':'You were knocked out';
@@ -718,15 +742,15 @@ function autoPlace(p,n){const T=CL.terr;const b=ownedC(p).filter(t=>t.adj.some(a
   const sc=t=>Math.max(...t.adj.filter(a=>T[a].owner!==p).map(a=>t.a-T[a].a),-99);list.sort((x,y)=>sc(y)-sc(x));
   for(let k=0;k<n;k++)list[k<Math.ceil(n*.6)?0:ri(Math.min(3,list.length))].a++}
 // ----- battle -----
-function roundC(a,d){const ad=Math.min(3,a.a-1),dd=Math.min(2,d.a);const av=[...Array(ad)].map(()=>1+ri(6)).sort((x,y)=>y-x),dv=[...Array(dd)].map(()=>1+ri(6)).sort((x,y)=>y-x);const res=[];
+function roundC(a,d){const ad=Math.min(3,a.a-1),dd=Math.min(2,d.a);const av=[...Array(ad)].map(()=>d6(1)).sort((x,y)=>y-x),dv=[...Array(dd)].map(()=>d6(0)).sort((x,y)=>y-x);const res=[];
   for(let k=0;k<Math.min(ad,dd);k++){if(av[k]>dv[k]){d.a--;res.push(1)}else{a.a--;res.push(0)}}return{av,dv,res,ad}}
 function showRoll(r){const f=$('fight');f.hidden=false;f.innerHTML=`<div class="side">${r.av.map((v,k)=>`<span class="fd roll ${r.res[k]===1?'win':r.res[k]===0?'lose':''}">${v}</span>`).join('')}</div><span class="vs">vs</span><div class="side">${r.dv.map((v,k)=>`<span class="fd def roll ${r.res[k]===0?'win':r.res[k]===1?'lose':''}">${v}</span>`).join('')}</div>`}
 // a whole battle takes at most CAP ms: big stacks roll several rounds per step
-async function fightC(a,d,blitz,speed,cap){cap=cap||1400;let last=null;const est=blitz?Math.max(1,Math.ceil((a.a+d.a)/2.2)):1;const batch=Math.max(1,Math.ceil(est*speed/cap));const per=Math.max(30,Math.min(speed,cap/Math.ceil(est/batch)));
-  do{for(let k=0;k<batch&&(k===0||(d.a>0&&a.a>1));k++)last=roundC(a,d);showRoll(last);sfx(last.res.includes(1)?'hit':'bad');renderMapC();await wait(per)}while(blitz&&d.a>0&&a.a>1);
+async function fightC(a,d,blitz,speed,cap){cap=cap||1400;const me=CL;let last=null;const est=blitz?Math.max(1,Math.ceil((a.a+d.a)/2.2)):1;const batch=Math.max(1,Math.ceil(est*speed/cap));const per=Math.max(30,Math.min(speed,cap/Math.ceil(est/batch)));
+  do{for(let k=0;k<batch&&(k===0||(d.a>0&&a.a>1));k++)last=roundC(a,d);showRoll(last);sfx(last.res.includes(1)?'hit':'bad');renderMapC();await wait(TUT&&!blitz?900:per);if(CL!==me)return{won:false,min:1}}while(blitz&&d.a>0&&a.a>1);
   return{won:d.a<=0,min:last?last.ad:1}}
 async function humanFight(blitz){const a=CL.terr[CL.sel],d=CL.terr[CL.tgt];if(a.a<2)return;CL.busy=true;renderC();
-  const r=await fightC(a,d,blitz&&CL.blitz!==false,300);CL.busy=false;$('fight').hidden=true;
+  const r=await fightC(a,d,blitz&&CL.blitz!==false,300);CL.busy=false;$('fight').hidden=!(TUT&&(tStep()||{}).keep);
   if(r.won){const prev=d.owner;d.owner=0;d.a=0;CL.captured=true;sfx('cap');CL.pend={from:a.id,to:d.id,min:1};afterCapture(0,prev);if(CL.over){d.a=a.a-1;a.a=1;saveC();renderC();return}if(a.a-1<=CL.pend.min){moveIn(a.a-1);return}}
   else if(a.a<2){CL.tgt=-1;CL.sel=-1;toast('Attack stopped: only 1 army left')}
   saveC();renderC()}
@@ -736,13 +760,15 @@ function afterCapture(p,prev){if(prev>=0&&prev!==NEU&&!ownedC(prev).length){CL.p
     while(pl.cards.length>=6){const v=tradeC(p);if(!v)break;autoPlace(p,v)}}
   checkOverC()}
 function checkOverC(){if(CL.over)return true;const alive=CL.players.map((p,i)=>i).filter(i=>CL.players[i].alive);
-  if(!CL.players[0].alive||alive.length===1){CL.over=true;CL.pend=null;CL.winner=alive.length===1?alive[0]:-1;saveC();renderC();
+  if(!CL.players[0].alive||alive.length===1){CL.over=true;CL.pend=null;CL.winner=alive.length===1?alive[0]:-1;saveC();renderC();if(TUT){if(CL.winner===0)TUT.won=true;else TUT.lost=true;return true}
     setTimeout(()=>{sfx(CL.winner===0?'win':'lose');modal(`<h2>${CL.winner===0?'Victory!':'Defeat'}</h2><p>${CL.winner===0?(CL.kind==='mega'?'Every rival is gone after ':'You hold every territory after ')+CL.turnNo+' turns.':'Your last territory has fallen on turn '+CL.turnNo+'.'}</p><div class="row"><button class="btn main" id="mAg">Play again</button><button class="btn" id="mMn">Menu</button></div>`);
       $('mAg').onclick=()=>{closeModal();newClassic(CL.n,CL.kind)};$('mMn').onclick=menuCard},500);return true}return false}
 function endTurnC(){if(CL.over)return;const p=CL.cur;if(CL.captured&&CL.deck.length)CL.players[p].cards.push(CL.deck.pop());
   const nx=nextAlive(p);if(nx<=p)CL.turnNo++;CL.cur=nx;saveC();startTurnC()}
 // ----- AI -----
-async function aiTurn(){if(CL.busy)return;CL.busy=true;const p=CL.cur,T=CL.terr,pl=CL.players[p];const big=CL.terr.length>60,sp=big?70:220,me=CL;
+async function aiTurn(){if(CL.busy)return;CL.busy=true;
+  if(TUT&&CL.phase!=='draft'&&!TUT.L.steps[TUT.L.steps.length-1].war){const me=CL;await wait(700);if(CL!==me)return;CL.busy=false;endTurnC();return}
+  const p=CL.cur,T=CL.terr,pl=CL.players[p];const big=CL.terr.length>60,sp=big?70:220,me=CL;
   try{
   while(findSet(pl.cards)&&(pl.cards.length>=5||R()<.6))CL.reinf+=tradeC(p);
   renderC();await wait(sp);if(CL!==me)return;
@@ -762,10 +788,216 @@ async function aiTurn(){if(CL.busy)return;CL.busy=true;const p=CL.cur,T=CL.terr,
     CL.arr=CL.arr||{};let stepped=0;for(const t of ownedC(p)){if(fMax(t.id)<1||!t.adj.every(a=>T[a].owner===p))continue;const nb=t.adj.map(a=>T[a]).filter(e=>e.adj.some(a=>T[a].owner!==p)).sort((x,y)=>x.a-y.a)[0];if(nb){fMove(t.id,nb.id,fMax(t.id));stepped++}}if(stepped){renderC();await wait(sp);if(CL!==me)return}}
   }catch(err){console.error(err)}
   CL.busy=false;if(!CL.over)endTurnC()}
-function saveC(){try{localStorage.setItem('ov_classic',JSON.stringify(CL))}catch(e){}}
+function saveC(){if(TUT)return;try{localStorage.setItem('ov_classic',JSON.stringify(CL))}catch(e){}}
+// ---------- tutorial campaigns ----------
+// Two sets of short lessons. A lesson swaps in its own S/G or CL, so the player's real run and conquest are never touched or saved over.
+let TUT=null,TDONE={c:[],r:[]};try{const d=JSON.parse(localStorage.getItem('ov_tut')||'{}');['c','r'].forEach(k=>{if(Array.isArray(d[k]))TDONE[k]=d[k]})}catch(e){}
+// one die for every fight in the game; guided steps can fix it
+function d6(att){if(TUT){if(TUT.q.length)return TUT.q.shift();const s=TUT.L.steps[TUT.k];if(s&&s.rig)return att?4+ri(3):1+ri(3)}return 1+ri(6)}
+const TGRID=['.AABBCC','AABBBCC','ADDEBFC','DDEEFFF','DGHEEFI','GGHHEII','GJHKKIL','JJKKKLL','.JJKLL.'];
+const TN={A:'Ridge',B:'Peak',C:'Crag',D:'Reeds',G:'Fen',J:'Mire',F:'Drift',I:'Oasis',L:'Wells',E:'Butte',H:'Gulch',K:'Canyon'},TL='ABCDEFGHIJKL';
+const TREG={A:0,B:0,C:0,D:1,G:1,J:1,E:2,H:2,K:2,F:3,I:3,L:3};
+const ti=l=>TL.indexOf(l);
+function tMap(full){const g=full?TGRID.map((r,k)=>k===0?'A'+r.slice(1):k===8?'JJJKLLL':r):TGRID;const own=[...g.join('')].map(ch=>ch==='.'?-1:ti(ch));
+  return{own,terr:buildTerr(own,COLS,ROWS,12,[...TL].map(l=>TREG[l]),[],full?null:[...TL].map(l=>TN[l]))}}
+const TREGN=['Highlands','Marsh','Mesa','Dunes'];
+// o: {me:{A:3,...}, foe:{B:1,...}, phase, cards, top (next card), blocked}
+function tClassic(o){const m=tMap(false);CL={n:2,map:{kind:'small',cols:COLS,rows:ROWS,own:m.own,regs:TREGN.map(n=>({n,b:2})),links:[]},mapId:'tut'+Date.now()+ri(1e6),terr:m.terr,
+    players:[0,1].map(i=>({cards:i?[]:(o.cards||[]).slice(),alive:true,human:i===0})),cur:0,phase:o.phase||'reinforce',reinf:0,sel:-1,tgt:-1,trades:0,captured:false,turnNo:1,over:false,step:1,pend:null,
+    deck:[...shuffle([0,0,0,0,1,1,1,1,2,2,2,3]),...(o.top!=null?[o.top]:[])],busy:false,arr:{},moves:[],opts:{start:4,haz:0,seq:0,riv:1},kind:'small',plan:null,fortified:false,lastMove:null};
+  for(const [p,set] of [[0,o.me],[1,o.foe]])for(const l in set||{}){const t=CL.terr[ti(l)];t.owner=p;t.a=set[l]}
+  [...(o.blocked||'')].forEach(l=>{CL.terr[ti(l)].blocked=true});CL.terr.forEach(t=>{if(t.blocked){t.owner=BLK;t.a=0}t.adj=t.adj.filter(a=>!CL.terr[a].blocked)});
+  if(CL.phase==='reinforce')CL.reinf=incomeC(0)}
+// o: {cap:'D', mine:'G', g:{A:1,...}, target, turns, redeploys, dice:[ed...], hand (number of leading dice held), gens, orders, money, boss, citadel}
+function tRun(o){const m=tMap(true);S={ante:1,round:o.boss?2:0,money:o.money??4,gens:(o.gens||[]).map(id=>({id,v:0})),orders:(o.orders||[]).slice(),lv:{cap:1,reg:1},dice:[],nid:1,phase:'map',bosses:[],best:0,total:0,shop:null};
+  (o.dice||Array(10).fill('')).forEach(ed=>S.dice.push({id:S.nid++,ed}));
+  const terr=m.terr.map(t=>({...t,name:'',mine:t.id===ti(o.cap)||(o.mine||'').includes(TL[t.id]),g:o.g[TL[t.id]]||0}));
+  m.own.forEach((t,i)=>{const c=i%COLS,r=i/COLS|0;if(!c||!r||c===COLS-1||r===ROWS-1)terr[t].edge=true});
+  terr.forEach(t=>{if(t.mine)t.g=0});terr[ti(o.cap)].capital=true;if(o.citadel)terr[ti(o.citadel)].citadel=true;
+  G={own:m.own,terr,boss:o.boss||null,target:o.target,score:0,turns:o.turns||4,redeploys:o.redeploys??2,hs:6,hand:[],turn:null};newTurn();if(o.hand)G.hand=S.dice.slice(0,o.hand).map(d=>d.id)}
+// ----- step helpers -----
+const tOwn=l=>(MODE==='classic'?CL.terr[ti(l)].owner===0:G.terr[ti(l)].mine);
+const tSay=t=>({t,next:1});
+const tHit=(a,b,t1,t2,t3)=>[
+  {t:t1,at:a,ok:()=>CL.sel===ti(a)||tOwn(b)},{t:t2||`Now tap ${TN[b]}, the enemy next to it.`,at:b,ok:()=>CL.tgt===ti(b)||tOwn(b)},
+  {t:t3||'Tap <b>Blitz</b> to roll until it is decided.',sel:'#pBlitz',rig:1,ok:()=>tOwn(b)},{t:'Taken! Choose how many armies move in.',sel:'[data-mv]',ok:()=>!CL.pend}];
+const tEnd=t=>[{t:t||'Tap <b>End attack</b> when you have finished fighting.',sel:'#cMain',ok:()=>CL.phase!=='attack'},
+  {t:'Skip fortifying this time. Tap <b>End turn</b>.',sel:'#cMain',ok:()=>CL.turnNo>1&&CL.cur===0}];
+const tPlace=(l,t)=>({t:()=>t+` <b>${CL.reinf} left.</b>`,at:l,ok:()=>CL.phase==='attack'});
+const tCap=(l,t)=>({t,at:l,rig:1,ok:()=>tOwn(l)});
+const tWin=t=>({t,free:1,ok:()=>TUT.won});
+const CAMP={
+c:{n:'Classic conquest',s:'Learn to take a whole map from rival armies.',end:'Start a real conquest from the menu: Small hex with 1 rival is a good first battle. On the bigger maps, pinch to zoom and drag to look around.',L:[
+ {n:'Place and attack',d:'Place armies, roll the dice and take a territory',setup:()=>tClassic({me:{A:2,D:2,G:1},foe:{B:3,C:1,E:2,F:2,H:2,I:1,J:1,K:2,L:1}}),
+  learn:'Place armies, attack from a big stack, and remember that ties go to the defender.',steps:[
+  tSay('You are <b style="color:var(--me2)">coral</b>. Blue is your rival. The number on each territory is its armies. Take every territory to win.'),
+  tPlace('A','Every turn starts with new armies: one for every 3 territories you hold, and never fewer than 3. Tap <b>Ridge</b> to place them.'),
+  {t:'Time to attack. Tap <b>Ridge</b>. A territory needs 2 or more armies to attack.',at:'A',ok:()=>CL.sel===0},
+  {t:'Tap <b>Peak</b>, the enemy next to it.',at:'B',ok:()=>CL.tgt===1},
+  {t:'Tap <b>Roll</b> for one round. You roll up to 3 dice, the defender up to 2.',sel:'#pRoll',q:[6,3,2,5,3],keep:1,ok:()=>CL.terr[1].a===2},
+  {t:'Highest meets highest. Your 6 beat their 5. The 3s tied, and <b>the defender wins ties</b>. Each side lost 1 army.',next:1,keep:1},
+  {t:'Tap <b>Blitz</b> to keep rolling until one side is done.',sel:'#pBlitz',q:[6,5,1,4,2],ok:()=>tOwn('B')},
+  {t:'Peak is yours. Move in at least 1 army. At least 1 must stay behind. More up front means you can attack again.',sel:'[data-mv]',ok:()=>!CL.pend},
+  ...tEnd('You can attack as often as you like. For now, tap <b>End attack</b>.')]},
+ {n:'Regions pay',d:'Hold a whole region for bonus armies',setup:()=>tClassic({me:{A:1,B:2,D:2,G:1,K:2},foe:{C:1,E:2,F:1,H:2,I:1,J:2,L:1}}),
+  learn:'Finish your own regions for bonus armies, and break up the ones your rivals hold.',steps:[
+  tSay('Thick borders mark <b>regions</b>. Ridge, Peak and Crag make up Highlands. Hold all three and you get 2 extra armies every turn.'),
+  tPlace('B','You only need Crag. Tap <b>Peak</b>, right next to it, to place your armies.'),
+  ...tHit('B','C','Attack from <b>Peak</b>.','Tap <b>Crag</b>.'),
+  {t:'Highlands is yours. The strip under the map shows each region and what it pays.',next:1,point:'#regions'},
+  ...tEnd(),
+  {t:()=>`This turn you get <b>${CL.reinf||5} armies</b>: 3 for your territories and 2 for Highlands.`,next:1},
+  {t:()=>'Blue holds all of <b>Dunes</b> (Drift, Oasis and Wells) and earns its bonus. Take any one of them to break it. '+(CL.phase==='reinforce'?`<b>Place ${CL.reinf} first.</b>`:'Crag and Peak are both next to Drift.'),free:1,rig:1,goal:'FIL',ok:()=>['F','I','L'].some(tOwn)&&!CL.pend}]},
+ {n:'Cards',d:'Earn cards and trade sets for armies',setup:()=>tClassic({me:{A:2,B:5,D:2,G:2},foe:{C:1,E:2,F:2,H:2,I:2,J:2,K:2,L:2},phase:'attack',cards:[0,1],top:2}),
+  learn:'Capture at least one territory every turn. The card is often worth more than the land.',steps:[
+  tSay('Take at least one territory in a turn and you earn a <b>card</b> when the turn ends. It is 1 card however many you take.'),
+  ...tHit('B','C','Tap <b>Peak</b>.','Tap <b>Crag</b>.'),
+  ...tEnd('That is enough for a card. Tap <b>End attack</b>.'),
+  {t:'You now hold ▲ ■ ●. One of each is a <b>set</b>. So is 3 of a kind, and ★ counts as any of them. Tap <b>Cards</b> to trade.',sel:'#cCards',ok:()=>CL.trades===1},
+  {t:()=>`+4 armies. Each trade by anyone pays more than the last: 4, 6, 8, 10 and so on. If you reach 5 cards, a set is traded for you when your turn starts.`,next:1},
+  {t:'Lots to place? Tap <b>Place</b> to switch between 1, 5 and All. Set it to <b>All</b>.',sel:'#cStep',ok:()=>CL.step==='All'},
+  {t:'Now one tap drops the lot. Tap <b>Crag</b>.',at:'C',ok:()=>CL.phase==='attack'}]},
+ {n:'Fortify',d:'Bring armies from the back to the front',setup:()=>tClassic({me:{A:1,D:1,G:4,J:8},foe:{B:4,C:2,E:3,F:2,H:1,I:2,K:1,L:2},phase:'fortify'}),
+  learn:'One long move per turn, plus any number of 1-step moves. Never leave a big stack sitting at the back.',steps:[
+  tSay('The attack is over and it is time to <b>fortify</b>. Eight armies sit in Mire, far from Ridge, where Blue has 4 next door.'),
+  {t:'Tap <b>Mire</b>.',at:'J',ok:()=>CL.sel===9},
+  {t:'A <b>long move</b> can travel any distance through land you own. You get one per turn. Tap <b>Ridge</b>.',at:'A',ok:()=>CL.tgt===0},
+  {t:'Send them <b>all</b>. One army always stays behind.',sel:'#cpanel .btn.main',ok:()=>CL.fortified},
+  {t:'You can still make <b>1-step moves</b> to a neighbour, as many as you like. Tap <b>Fen</b>.',at:'G',ok:()=>CL.sel===6},
+  {t:'Tap <b>Reeds</b>, right next to it.',at:'D',ok:()=>CL.tgt===3},
+  {t:'Choose how many to move.',sel:'[data-fv]',ok:()=>CL.sel<0},
+  tSay('An army that has moved this turn can’t move again, so a stack can’t walk across the map one step at a time.'),
+  {t:'Tap <b>End turn</b>.',sel:'#cMain',ok:()=>CL.turnNo>1&&CL.cur===0}]},
+ {n:'Plan a route',d:'Send one force through several enemies',setup:()=>tClassic({me:{A:12,D:2,G:2,J:2},foe:{B:2,C:1,E:3,F:2,H:3,I:3,K:3,L:3},phase:'attack'}),
+  learn:'A route saves a lot of taps when one big stack faces a line of weak territories.',steps:[
+  {t:'Ridge has 12 armies and the land beyond it is weak. Tap <b>Ridge</b>.',at:'A',ok:()=>CL.sel===0},
+  {t:'Tap <b>Plan a route</b>.',sel:'#pPlan',ok:()=>!!CL.plan},
+  {t:'Tap the targets in order. First <b>Peak</b>.',at:'B',ok:()=>CL.plan.route.length>0},
+  {t:'Then <b>Crag</b>.',at:'C',ok:()=>CL.plan.route.length>1},
+  {t:'Then <b>Drift</b>.',at:'F',ok:()=>CL.plan.route.length>2},
+  {t:'<b>Leave</b> sets how many armies stay in each territory on the way, from 1 to 3. Tap it once to leave 2.',sel:'#pfK',ok:()=>CL.plan.keep===2},
+  {t:'− and + set the size of the force. All is fine here. Tap <b>Go</b>.',sel:'#pGo',rig:1,ok:()=>tOwn('F')},
+  tSay('Three territories in one order. If the force runs low, the route stops where it stands, so check the numbers first.')]},
+ {n:'Your first conquest',d:'Draft, deploy and win a small war with real dice',setup:()=>{tClassic({phase:'draft',blocked:'K'});CL.terr.forEach(t=>{if(!t.blocked)t.owner=NEU,t.a=0});CL.pool=16},
+  learn:'You drafted, deployed and conquered. That is the whole game.',steps:[
+  tSay(`No more help with the dice: this is a real war. The dark territory in the south is <b>${HAZ_NAME}</b>. Nobody can enter it.`),
+  {t:'You and Blue pick territories in turns. Go for whole regions. Mesa has only 2 open territories, so it is quick to finish.',free:1,ok:()=>CL.phase!=='draft'},
+  {t:()=>`Place your starting armies. Blue places after you. Stack them where you touch Blue. <b>${CL.reinf} left.</b>`,free:1,ok:()=>CL.phase!=='place0'},
+  {t:()=>!CL.players[CL.cur].human?'Blue is playing. Watch where its armies go.':CL.pend?'Move most armies forward, unless the territory behind is still in danger.':CL.phase==='reinforce'?(findSet(CL.players[0].cards)?'You have a set. Tap <b>Cards</b> for more armies before you place.':`Take every territory to win. Put your ${CL.reinf} armies next to a weak target.`):
+     CL.phase==='attack'?(CL.captured?'You have earned a card. Go on only where you outnumber them.':'Attack where you outnumber them. One capture earns a card.'):'Bring armies from the back to the front, then end your turn.',free:1,war:1,ok:()=>TUT.won}]}]},
+r:{n:'Roguelike run',s:'Learn to score big with Heat, regions and generals.',end:'Start a real run from the menu when you are ready: 8 antes of 3 maps, and every third map is a boss.',L:[
+ {n:'Capture and bank',d:'Take a territory and score it',hide:['gens','regions'],setup:()=>tRun({cap:'D',g:{A:1,B:2,C:1,E:3,F:1,G:1,H:1,I:2,J:1,K:1,L:1},target:80}),
+  learn:'Captures give points. Nothing counts until you bank the turn.',steps:[
+  tSay('You hold the <b>crown</b>. Reach the <b>Target</b> score before your <b>Turns</b> run out. There is no rival here, only garrisons to beat.'),
+  {t:'The 6 dice below are your hand. Tap the marked territory to attack its garrison of 3.',at:'E',q:[6,3,2,5,3,5,4,1,2,1],ok:()=>tOwn('E')},
+  tSay('You roll 3 dice against 2, highest against highest, until it is over. <b>Ties lose</b>. The die you lost left your hand until you bank.'),
+  {t:'That gave you 28 points: 10, plus 6 for each army in the garrison. Tap <b>Bank turn</b> to score them.',sel:'#bank',ok:()=>G.score>0},
+  tSay('Banking used one turn. You keep your land and get a full hand again.'),
+  tWin('Your go, with real dice. Capture more, then <b>bank</b>, until you reach 80.')]},
+ {n:'Heat',d:'Chain captures to multiply your score',hide:['gens','regions'],setup:()=>tRun({cap:'D',g:{A:1,B:2,C:1,E:1,F:2,G:1,H:2,I:1,J:1,K:2,L:1},target:280}),
+  learn:'Several captures in one turn beat the same captures spread over many turns.',steps:[
+  tSay('Your turn scores <b>points × Heat</b>, shown above the map. Heat starts at 1, and each extra capture in the same turn adds 1.'),
+  tCap('A','Capture this one first.'),
+  tCap('E','Don’t bank yet! Capture another.'),
+  tCap('B','Heat is now 2. One more.'),
+  {t:'54 points × 3 Heat. One capture per turn would have made only 54 in all. Tap <b>Bank turn</b>.',sel:'#bank',ok:()=>G.score>0},
+  tWin('162 in one turn. Now reach 280 with another chain. Start with weak garrisons, so you keep your dice for longer.')]},
+ {n:'Whole regions',d:'Finish a region for a big bonus',hide:['gens'],setup:()=>tRun({cap:'D',g:{A:2,B:1,C:2,E:1,F:2,G:1,H:1,I:1,J:1,K:2,L:2},target:750}),
+  learn:'Plan each turn so it ends by finishing a region.',steps:[
+  {t:'Each colour is a region. The strip under the map shows how much of each you hold.',next:1,point:'#regions'},
+  tCap('G','Your crown is in a region of 3. Take the second part.'),
+  tCap('J','Now the last one.'),
+  tSay('A finished region of 3 pays <b>45 points and 3 Heat</b> on top of the captures. Bigger regions pay more.'),
+  {t:'Tap <b>Bank turn</b>.',sel:'#bank',ok:()=>G.score>0},
+  tWin('385 in one turn! Now reach 750. Pick a region and finish it in a single turn.')]},
+ {n:'Dice and redeploys',d:'Swap your hand to find special dice',hide:['gens','regions'],setup:()=>tRun({cap:'D',g:{A:2,B:3,C:1,E:3,F:2,G:2,H:2,I:3,J:1,K:1,L:2},target:160,dice:['','','','','','','iron','blast','lucky','gold'],hand:6}),
+  learn:'Fights use the dice at the left of your hand first. Redeploy to bring in better ones.',steps:[
+  tSay('You own a <b>bag</b> of 10 dice and hold 6 at a time. This bag has 4 special dice, but none of them are in your hand.'),
+  {t:()=>`Tap the <b>first 4 dice</b> to select them. ${ui.sel.length} of 4.`,sel:()=>G.hand.slice(0,4).filter(id=>!ui.sel.includes(id)).map(id=>`.die[data-d="${id}"]`).join(',')||'.none',ok:()=>ui.sel.length>=4},
+  {t:'Tap <b>Redeploy</b> to swap them for others from the bag. You get 2 redeploys per map.',sel:'#redep',draw:[7,8,9,10],ok:()=>G.redeploys===1},
+  {t:'Four special dice! Tap each one to read what it does, then tap Next.',sel:'.die',next:1,off:()=>{ui.sel=[];render()}},
+  tSay('Each round uses the <b>first 3 dice from the left</b>. New dice join on the right and move up as you lose others.'),
+  tWin('Reach 160 with your new dice. Real rolls from here.')]},
+ {n:'The war tent',d:'Spend money on generals, orders and dice',setup:()=>{tRun({cap:'D',g:{A:2,B:2,C:3,E:2,F:2,G:1,H:2,I:2,J:1,K:3,L:2},target:1000,money:13});S.shop={items:[{k:'g',id:'cart'},{k:'g',id:'ambush'},{k:'o',id:'o_air'},{k:'d',id:'d_iron'}],reroll:2};shopCard()},
+  learn:'Generals work all run long. Orders work once. Buy what fits how you like to score.',steps:[
+  tSay('Winning a map pays money: a reward, $1 for each turn left, and $1 interest for every $5 you hold (up to $5). You spend it here.'),
+  {t:'<b>Generals</b> stay with you and bend the rules. You can have 5. Buy the <b>Cartographer</b>.',sel:'#card [data-b="0"]',ok:()=>S.gens.length>0},
+  {t:'<b>Orders</b> are used once. You can carry 2. Buy the <b>Airdrop</b>.',sel:'#card [data-b="2"]',ok:()=>S.orders.length>0},
+  tSay('<b>Reroll</b> changes what is for sale. Tap a general you own to dismiss it for half its price. Money you keep earns interest.'),
+  {t:'Tap <b>March on</b> to start the next map.',sel:'#mNext',ok:()=>TUT.marched},
+  {t:'Your general and order sit above your dice. Open <b>Orders</b> and use the Airdrop.',sel:'#orders,#card [data-u]',ok:()=>ui.air||tOwn('L')},
+  tCap('L','Your next attack can hit anywhere. Drop on this one, far from your land.'),
+  tCap('G','Now finish your crown’s region, all in the same turn.'),
+  tCap('J','Last one. Watch the Cartographer.'),
+  {t:'Finishing a region <b>doubled</b> your Heat. Tap <b>Bank turn</b>.',sel:'#bank',ok:()=>TUT.won}]},
+ {n:'Boss map',d:'Beat the Citadel with everything you know',setup:()=>tRun({cap:'D',g:{A:2,B:1,C:2,E:1,F:2,G:1,H:2,I:2,J:1,K:2,L:12},target:1150,gens:['cart','blitz'],orders:['o_sab'],dice:['','','','','','','','','iron','lucky'],boss:'citadel',citadel:'L',turns:4}),
+  learn:'You beat a boss with chains, regions, generals and orders. That is the whole game.',steps:[
+  tSay('Every third map is a <b>boss</b> with a twist. This one is the Citadel: one territory holds 12 armies and is worth triple points.'),
+  tSay('Other bosses hide garrisons, take a die or a turn, or cancel region bonuses. You have 2 generals and 1 order. Tap them to read them.'),
+  tWin('Reach 1,150 in 4 turns, with real dice. You don’t have to take the Citadel. Regions and long chains will do it.')]}]}};
+// ----- engine -----
+const tStep=()=>TUT&&TUT.L.steps[TUT.k];
+const tHead=()=>`${TUT.L.n}<small>${CAMP[TUT.c].n} · lesson ${TUT.i+1} of ${CAMP[TUT.c].L.length}</small>`;
+const tVal=v=>typeof v==='function'?v():v;
+const tBusy=()=>ui.busy||!!(CL&&CL.busy&&CL.players[CL.cur].human);
+function tutHome(c){closeModal();const C=CAMP[c],dn=TDONE[c],nx=C.L.findIndex((_,i)=>!dn.includes(i));
+  modal(`<h2>${C.n}</h2><p class="mini">Tutorial campaign. ${C.s}</p><div class="tl">${C.L.map((l,i)=>`<button class="btn${i===nx?' main':''}" data-l="${i}"><i>${dn.includes(i)?'✓':i+1}</i><span>${l.n}<small>${l.d}</small></span></button>`).join('')}</div>
+  <p class="mini">Your own saved games are safe while you play these.</p><div class="row"><button class="btn" id="tBack">Back to menu</button></div>`);
+  $('card').querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{audio();tutStart(c,+b.dataset.l)});$('tBack').onclick=()=>{audio();tutExit()}}
+async function tutIdle(){while(tBusy())await wait(60)}
+async function tutStart(c,i){if(tutStart.on)return;tutStart.on=true;await tutIdle();tutStart.on=false;
+  const stash=TUT?TUT.stash:{S,G,MODE,CL:CL&&JSON.stringify(CL)};if(TUT)clearInterval(TUT.iv);
+  TUT={c,i,L:CAMP[c].L[i],k:-1,q:[],draw:null,won:false,lost:false,stash};
+  closeModal();$('fight').hidden=true;$('toast').classList.remove('show');ui.sel=[];ui.air=false;ui.confirmBank=false;ui.busy=false;
+  document.body.classList.add('tut');$('coach').hidden=false;setMode(c==='c'?'classic':'run');
+  $('regions').hidden=false;(TUT.L.hide||[]).forEach(h=>$(h).hidden=true);
+  if(c==='c'){TUT.L.setup();renderC()}else{TUT.L.setup();render()}
+  TUT.iv=setInterval(tutTick,120);tutGo(0)}
+function tutGo(k){const p=tStep();if(p&&p.off)p.off();TUT.k=k;const s=tStep();if(!s){tutDone();return}
+  TUT.q=(s.q||[]).slice();TUT.draw=s.draw||null;if(!s.keep)$('fight').hidden=true;TUT.txt=null;tutTick()}
+function tutTick(){if(!TUT||TUT.ended)return;const s=tStep();if(!s)return;
+  if(TUT.lost){tutFail();return}
+  if(s.ok&&!tBusy()&&s.ok()){tutGo(TUT.k+1);return}
+  const sel=tVal(s.sel)||'';
+  const txt=tVal(s.t),shop=$('modal').classList.contains('show')&&!$('card').querySelector('.tcard');
+  const h=`<p>${txt}</p><div class="cf"><span>${TUT.k+1}/${TUT.L.steps.length}</span>${s.next?'<button class="btn main" data-tn>Next</button>':''}</div>`;
+  if(TUT.txt!==h){TUT.txt=h;$('coach').innerHTML=h;const o=$('card').querySelector('.tc');if(o)o.innerHTML=h}
+  if(shop&&!$('card').querySelector('.tc')){const d=document.createElement('div');d.className='tc';d.innerHTML=h;$('card').prepend(d)}
+  // point at what to tap
+  const want=new Set(sel||s.point?document.querySelectorAll([sel,s.point].filter(Boolean).join(',')):[]);
+  document.querySelectorAll('.tp').forEach(e=>{if(!want.has(e))e.classList.remove('tp')});want.forEach(e=>e.classList.add('tp'));
+  const T=MODE==='classic'?CL.terr:G.terr,ids=[...(s.at||s.goal||'')].filter(l=>!tBusy()&&!tOwn(l)||s.at).join('');let g=svg.querySelector('#gT');
+  if(!ids){if(g)g.remove();return}if(g&&g.dataset.k===ids&&g===svg.lastElementChild)return;if(g)g.remove();
+  g=document.createElementNS(NS,'g');g.id='gT';g.dataset.k=ids;g.innerHTML=[...ids].map(l=>{const t=T[ti(l)];return`<circle cx="${t.bx}" cy="${t.by}" r="8"/><path d="M${t.bx-4},${t.by-17} h8 l-4,6z"/>`}).join('');svg.appendChild(g)}
+// guided steps only accept the tap they ask for
+document.addEventListener('click',e=>{if(!TUT||TUT.ended)return;const el=e.target;if(el.closest('.tcard,#menu,#mute'))return;
+  if(el.closest('[data-tn]')){e.stopPropagation();audio();sfx('tick');tutGo(TUT.k+1);return}
+  tutTick();const s=tStep();if(!s||TUT.ended)return;if(s.free||el.closest('.tc,#coach'))return;
+  const sel=tVal(s.sel);if(sel&&el.closest(sel))return;
+  const h=el.closest('[data-t],#map [data-b]');if(h&&s.at&&s.at.includes(TL[+(h.dataset.t??h.dataset.b)]))return;
+  if(!el.closest('button,#map'))return;
+  e.stopPropagation();e.preventDefault();if(!tBusy()){toast(s.next&&!s.at?'Read the tip, then tap Next':'Tap the marked spot');$('coach').classList.remove('nud');void $('coach').offsetWidth;$('coach').classList.add('nud')}},true);
+document.addEventListener('click',()=>{if(TUT)tutTick()});
+function tutDone(){const {c,i,L}=TUT,C=CAMP[c];TUT.ended=true;tutClear();if(!TDONE[c].includes(i))TDONE[c].push(i);try{localStorage.setItem('ov_tut',JSON.stringify(TDONE))}catch(e){}
+  const last=i===C.L.length-1,all=C.L.every((_,k)=>TDONE[c].includes(k));sfx(last?'win':'region');
+  modal(`<div class="tcard"><h2>${last&&all?'Campaign complete!':'Lesson complete'}</h2><p>${L.learn}</p>${last?`<p>${C.end}</p>`:''}<div class="row">${last?'<button class="btn main" id="tX">To the menu</button>':`<button class="btn main" id="tN">Next: ${C.L[i+1].n}</button>`}<button class="btn" id="tH">All lessons</button></div></div>`);
+  if($('tN'))$('tN').onclick=()=>{audio();tutStart(c,i+1)};if($('tX'))$('tX').onclick=()=>{audio();tutExit()};$('tH').onclick=()=>{audio();tutHome(c)}}
+function tutFail(){const {c,i}=TUT;TUT.ended=true;tutClear();sfx('lose');
+  modal(`<div class="tcard"><h2>Not this time</h2><p>${c==='r'?`You scored ${G.score.toLocaleString()} of ${G.target.toLocaleString()}. Longer chains in one turn score far more than single captures.`:'Blue took your last territory. Keep your armies together and only attack where you outnumber them.'}</p><div class="row"><button class="btn main" id="tN">Try again</button><button class="btn" id="tH">All lessons</button></div></div>`);
+  $('tN').onclick=()=>{audio();tutStart(c,i)};$('tH').onclick=()=>{audio();tutHome(c)}}
+function tutClear(){document.querySelectorAll('.tp').forEach(e=>e.classList.remove('tp'));const g=svg.querySelector('#gT');if(g)g.remove()}
+function tutPause(){const {c,i,L}=TUT,shop=S.shop&&TUT.c==='r'&&!TUT.marched;TUT.ended=true;
+  modal(`<div class="tcard"><h2>${L.n}</h2><p class="mini">Lesson ${i+1} of ${CAMP[c].L.length} · ${CAMP[c].n}</p><div class="row"><button class="btn main" id="tK">Keep going</button><button class="btn" id="tN">Restart lesson</button><button class="btn" id="tH">All lessons</button><button class="btn" id="tX">Leave tutorial</button></div></div>`);
+  $('tK').onclick=()=>{closeModal();TUT.ended=false;TUT.txt=null;if(shop)shopCard();tutTick()};$('tN').onclick=()=>tutStart(c,i);$('tH').onclick=()=>tutHome(c);$('tX').onclick=()=>tutExit()}
+async function tutExit(){if(TUT){TUT.ended=true;await tutIdle();if(!TUT)return;clearInterval(TUT.iv);tutClear();const st=TUT.stash;TUT=null;S=st.S;G=st.G;CL=st.CL?JSON.parse(st.CL):null;
+    // a rival's turn that was cut short is replayed from its start
+    if(CL&&!CL.over){try{const d=JSON.parse(localStorage.getItem('ov_classic')||'null');if(d&&d.mapId===CL.mapId)CL=d}catch(e){}CL.busy=false}
+    document.body.classList.remove('tut');$('coach').hidden=true;$('regions').hidden=false;$('fight').hidden=true;ui.sel=[];ui.air=false;ui.busy=false;svg.dataset.map='';svg.classList.remove('big');$('zoom').hidden=true;
+    setMode(st.MODE==='classic'&&CL?'classic':'run');if(MODE==='classic')renderC();else{svg.setAttribute('viewBox','-2 -2 134 144');render()}}
+  menuCard()}
 // ---------- save ----------
-function save(){try{localStorage.setItem('ov_run',JSON.stringify({S,G}))}catch(e){}}
-window.claude?.hot?.snapshot?.(()=>({S,G,CL,MODE}));
+function save(){if(TUT)return;try{localStorage.setItem('ov_run',JSON.stringify({S,G}))}catch(e){}}
+window.claude?.hot?.snapshot?.(()=>TUT?{...TUT.stash,CL:TUT.stash.CL&&JSON.parse(TUT.stash.CL)}:{S,G,CL,MODE});
 function boot(d){let s=d&&d.S?d:null;if(!s){try{s=JSON.parse(localStorage.getItem('ov_run')||'null')}catch(e){}}
   try{CL=d&&d.CL?d.CL:JSON.parse(localStorage.getItem('ov_classic')||'null');if(CL&&!CL.map)CL=null;MODE=(d&&d.MODE)||localStorage.getItem('ov_mode')||'run'}catch(e){}
   if(MODE==='classic'&&CL){if(s&&s.S&&s.G){S=s.S;G=s.G}else newRun();CL.busy=false;setMode('classic');renderC();if(CL.over)menuCard();else resumeC();return}
@@ -773,7 +1005,7 @@ function boot(d){let s=d&&d.S?d:null;if(!s){try{s=JSON.parse(localStorage.getIte
   if(s&&s.S&&s.G){S=s.S;G=s.G;ui.busy=false;render();if(S.phase==='shop')shopCard();else if(S.phase==='lost')lose();else if(S.phase==='won')menuCard()}
   else{newRun();menuCard()}}
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??null);
-window.__ov={get S(){return S},get G(){return G},get CL(){return CL},get busy(){return ui.busy}};
+window.__ov={get S(){return S},get G(){return G},get CL(){return CL},get busy(){return ui.busy},get TUT(){return TUT}};
 }
 </script>
 </body>
