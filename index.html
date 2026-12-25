@@ -122,6 +122,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #cacts{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:6px}
 #map .badge.sel circle{stroke:#fff;stroke-width:2.4}
 #map.big{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;touch-action:none;overflow:hidden}
+#map .badge.off{display:none}
 #map .sea{stroke:var(--sand);stroke-width:1.2;stroke-dasharray:3 2.5;opacity:.75;pointer-events:none}
 #map .badge text.nm{font:700 5px 'Barlow Condensed',sans-serif;fill:#fff;paint-order:stroke;stroke:var(--dark);stroke-width:1.4px;pointer-events:none}
 #zoom{position:absolute;right:2px;bottom:2px;display:flex;flex-direction:column;gap:6px;z-index:3}
@@ -131,6 +132,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 @keyframes tgp{to{stroke-width:.4}}
 .modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px}
 .modes .btn{height:auto;min-height:52px;padding:6px 4px}
+.setup{display:grid;gap:8px;margin-top:10px}.setup label{display:grid;gap:3px;font-size:15px;font-weight:700;opacity:.9}
+.setup select{font:600 17px 'Barlow Condensed',sans-serif;background:var(--card);color:var(--ink);border:2px solid var(--line);border-radius:10px;padding:8px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media(max-height:700px){.die{width:40px;height:40px}.btn{height:46px}.box b{font-size:20px}#calc{font-size:22px;min-height:30px}}
 </style>
@@ -177,7 +180,7 @@ function nbrs(c,r){const o=r%2?[[1,0],[-1,0],[0,-1],[1,-1],[0,1],[1,1]]:[[1,0],[
 const HID=(c,r)=>r*COLS+c;
 function corner(cx,cy,k){const a=Math.PI/180*(60*k-30);return[cx+HR*Math.cos(a),cy+HR*Math.sin(a)]}
 const REG_COL=['#c9b26b','#8fae7a','#b48a6a','#8a9cb8','#c48fa0'];
-const REG_NAME=['Dunes','Steppe','Badlands','Highlands','Marsh'];
+const REG_NAME=['Dunes','Steppe','Mesa','Highlands','Marsh'];
 function genMap(nT,nR){
   // seeds
   const cells=[];for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)cells.push([c,r]);
@@ -417,11 +420,16 @@ function menuCard(){modal(`<h1>Overrun!</h1><p>Conquest games for your phone. Pr
   <p class="mini">Take the whole map from rival armies. Reinforce, attack, fortify, trade card sets.</p>
   ${CL&&!CL.over?'<div class="row" style="margin-top:4px"><button class="btn main" id="mCC">Continue conquest</button></div>':''}
   <p class="mini" style="margin-top:6px">Map</p><div class="modes">${Object.entries(MAPS).map(([k,m])=>`<button class="btn${MAPPICK===k?' main':''}" data-mk="${k}">${m.n}<small>${m.d}</small></button>`).join('')}</div>
+  <div class="setup"><label>Map start<select id="sStart">${STARTS.map((x,i)=>`<option value="${i}"${SETUP.start==i?' selected':''}>${x}</option>`).join('')}</select></label>
+  <label>${HAZ_NAME} (blocked land)<select id="sHaz">${HAZ.map(([x],i)=>`<option value="${i}"${SETUP.haz==i?' selected':''}>${x}</option>`).join('')}</select></label>
+  <label>Card sets pay<select id="sSeq">${SEQS.map(([x],i)=>`<option value="${i}"${SETUP.seq==i?' selected':''}>${x}</option>`).join('')}</select></label></div>
   <p class="mini" style="margin-top:6px">Start a game against</p><div class="modes">${[2,3,4].map(n=>`<button class="btn" data-np="${n}">${n-1} rival${n>2?'s':''}</button>`).join('')}</div>
   <details style="margin-top:12px"><summary style="font-weight:700">How classic conquest works</summary><ul class="rules">
   <li><b>Reinforce:</b> you get armies equal to a third of your territories (at least 3), plus a bonus for each whole region. Tap your territories to place them.</li>
   <li><b>Attack:</b> tap one of your territories with 2+ armies, then an enemy next to it. Up to 3 dice against up to 2; highest beats highest, defender wins ties.</li>
-  <li>Take at least one territory in a turn to earn a card. Trade 3 of a kind or one of each for more armies (4, 6, 8, 10, 12, 15, then +5).</li>
+  <li>Take at least one territory in a turn to earn a card. Trade 3 of a kind or one of each for more armies. How much each trade pays follows the Card sets setting (default 4, 6, 8, 10, 12, 15, then +5).</li>
+  <li><b>Map start:</b> deal territories at random or take turns picking them, then spread starting armies evenly, at random, or place your own. Mega hex always starts you with one realm.</li>
+  <li><b>${HAZ_NAME}:</b> some territories are blocked for the whole game. The open land always stays connected.</li>
   <li><b>Maps:</b> Small hex is quick. World has 42 territories on 6 continents. Mega hex makes every hex a territory: you start with one realm, the rest is neutral, and you win by knocking out every rival. Pinch or use + and − to zoom, drag to pan.</li>
   <li><b>Fortify:</b> once per turn, move armies between two of your connected territories. Win by taking every territory.</li>
   </ul></details>
@@ -439,6 +447,7 @@ function menuCard(){modal(`<h1>Overrun!</h1><p>Conquest games for your phone. Pr
   if($('mC'))$('mC').onclick=()=>{audio();closeModal();setMode('run');render();if(S.phase==='shop')shopCard()};$('mN').onclick=()=>{audio();setMode('run');newRun();closeModal()};
   if($('mCC'))$('mCC').onclick=()=>{audio();closeModal();setMode('classic');renderC();if(!CL.busy)resumeC()};
   $('card').querySelectorAll('[data-np]').forEach(b=>b.onclick=()=>{audio();closeModal();newClassic(+b.dataset.np,MAPPICK)});
+  [['sStart','start'],['sHaz','haz'],['sSeq','seq']].forEach(([id,k])=>$(id).onchange=e=>{SETUP[k]=+e.target.value;try{localStorage.setItem('ov_setup',JSON.stringify(SETUP))}catch(_){}});
   $('card').querySelectorAll('[data-mk]').forEach(b=>b.onclick=()=>{MAPPICK=b.dataset.mk;try{localStorage.setItem('ov_map',MAPPICK)}catch(e){}$('card').querySelectorAll('[data-mk]').forEach(x=>x.classList.toggle('main',x===b))})}
 function modal(h){$('card').innerHTML=h;$('modal').classList.add('show')}
 function closeModal(){$('modal').classList.remove('show')}
@@ -459,7 +468,12 @@ function sfx(k){if(!AC||muted)return;switch(k){
 // ---------- classic conquest ----------
 let MODE='run',CL=null;
 const PCOL=['#ff5a36','#4f8fe0','#f2c230','#a77be0','','','','','#7d8b8e'],PNAME=['You','Blue','Gold','Violet','','','','','Neutral'],SYM=['▲','■','●','★'];
-const NEU=8;let MAPPICK='small';try{MAPPICK=localStorage.getItem('ov_map')||'small'}catch(e){}
+const NEU=8,BLK=9;
+const HAZ_NAME='Badlands';// his own name for blocked land; change here
+const STARTS=['Random territories, even armies','Random territories, placed armies','Random','Picked territories, even armies','Picked territories, placed armies','Picked territories, random armies'];
+const HAZ=[['None',0],['Light',.06],['Mild',.12],['Medium',.18],['Heavy',.25],['Extreme',.33],['Apocalypse',.42]];
+const SEQS=[['4, 6, 8, 10, 12, 15, 20…',i=>i<6?[4,6,8,10,12,15][i]:15+5*(i-5)],['5, 5, 5…',()=>5],['4, 4, 6, 6, 6, 8, 8, 8, 8, 10…',i=>{let v=4,k=2;while(i>=k){i-=k;v+=2;k++}return v}],['4, 5, 6…',i=>4+i],['4, 6, 8…',i=>4+2*i],['3, 6, 9…',i=>3+3*i],['4, 6, 8, 10, 15, 20…',i=>i<4?4+2*i:15+5*(i-4)],['5, 10, 15…',i=>5+5*i],['4, 6, 8, 10, 15, 20, 25, then 10s',i=>i<7?[4,6,8,10,15,20,25][i]:10]];
+let SETUP={start:2,haz:0,seq:0};try{Object.assign(SETUP,JSON.parse(localStorage.getItem('ov_setup')||'{}'))}catch(e){}let MAPPICK='small';try{MAPPICK=localStorage.getItem('ov_map')||'small'}catch(e){}
 const WORLD={"c":66,"r":33,"o":".........1..1.111.2222222222......................K.......................111111111...2222222..............J....KKKKKLLLL..L.........00000.11111.111.11..2222222......?????...JKKKKKKKKLLLLLLLMMMM.M..0000001111111111.11..222..===....?????CCCJJJKKKKKKKLLLLLLLMMMMMM...0000011111111...55...22........?????CCCCJJJJKKKKKKLLLLLLLMMMMMM...0....11133334...55...........>.??.?CCCCCJJJJKKKKKKLLLLLL...M............333333444.5555........>>>>AAACCCCCJJJJJKKKNNNNLLLLL..M............3333344445555..........>>AAAACCCCCJQQQQNNNNNNNNLLLL................666334444555...........@@AABBBCCCQQQQQQNNNNNNNLLL.................6666477775...........@@@@BBBBBBCCQQQQQQNNNNNNLL....................666677777...........@@@..BBSSSSSSQQQQQNNNNOOOL.PP.................66677777.............DDD....RSSSSSQQQTNOOOOO..PP...................6888777............DDDDDEEEERRSSSSTTTTOOOOOO......................888...............DDDDDDEEE.RR.SSTTTTTUOOOO.........................8...............DDDDDDEEEERRRR..TTTTUUUOO.........................8...............DDDDDEEEERRRR...TTT.UUU...........................................DDDDDDEEEERRR....T...UUU..........................................DDDDGGGEFFFF.....T....U................................9999........DDDGGGGGFFFF.....T...................................99999............GGGGFFF...........VV.............................99999;;..........GGGGFF...........VVVVV...........................:::9;;;;.........GGGGF............VVVVWWWWW........................:::;;;;;.........GGGGH............VVVV..WW........................:::;;;;.........GGGGHH................W.W..........................::;;;;.........HHHHHH.I.............XXWWW.........................::;;;;.........HHHHH.I............XXXXYYY.........................<<<;;...........HHHH.I............XXXXYYYY........................<<<<............HHH...............XXXXYYYY........................<<<<.............HH...............XXXXYYYY.......................<<<<...............................X...YYY.........................<<......................................Y........................<<................................................................<<...............................................","n":["Alaska","Yukon","Greenland","Prairies","Ontario","Quebec","Pacific States","Atlantic States","Mexico","Gran Colombia","Andes","Brazil","Pampas","Iceland","Britain","Scandinavia","Iberia & Gaul","Central Europe","Balkans","Russia","Maghreb","Egypt","Horn of Africa","Congo","Southern Africa","Madagascar","Ural","Siberia","Yakutia","Kamchatka","Mongolia","China","Japan","Turan","Arabia","Persia","India","Indochina","Indonesia","New Guinea","West Australia","East Australia"],"g":[0,0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,2,2,2,3,3,3,3,3,3,4,4,4,4,4,4,4,4,4,4,4,4,5,5,5,5],"R":[["North America",5],["South America",2],["Europe",5],["Africa",3],["Asia",7],["Oceania",2]],"l":[[0,29],[2,5],[1,2],[13,14],[13,15],[11,20],[18,21],[24,25],[22,25],[29,32],[31,32],[37,38],[38,40],[8,9],[18,20]]};
 const MAPS={small:{n:'Small hex',d:'16 territories, quick'},world:{n:'World',d:'42 territories, 6 continents'},mega:{n:'Mega hex',d:'big realms, narrow passes'}};
 function setMode(m){if(m)MODE=m;const cl=MODE==='classic';['bar','calc','gens','hand','acts','money'].forEach(i=>$(i).hidden=cl);['cbar','cstat','cpanel','cacts'].forEach(i=>$(i).hidden=!cl);if(!cl)$('zoom').hidden=true;try{localStorage.setItem('ov_mode',MODE)}catch(e){}}
@@ -510,22 +524,49 @@ function mapMega(){const C=26,Rw=38,own=Array(C*Rw).fill(-1),st=Array(C*Rw).fill
   return{kind:'mega',cols:C2,rows:R2,own:own2,regs,links:[],terr:buildTerr(own2,C2,R2,n,reg,[],null)}}
 function newClassic(n,kind){kind=kind||'small';const M=kind==='world'?mapWorld():kind==='mega'?mapMega():mapSmall();const terr=M.terr;delete M.terr;
   CL={n,map:M,mapId:kind+Date.now(),terr,players:[...Array(n)].map((_,i)=>({cards:[],alive:true,human:i===0})),cur:0,phase:'reinforce',reinf:0,sel:-1,tgt:-1,trades:0,captured:false,turnNo:1,over:false,step:1,pend:null,deck:shuffle([...terr.slice(0,Math.min(terr.length,60)).map((t,k)=>k%3),3,3]),busy:false};
+  CL.opts={...SETUP};CL.kind=kind;
+  const nb=blockTerr(terr,HAZ[CL.opts.haz][1],kind==='mega'?n*12:n*4);
+  const open=terr.filter(t=>!t.blocked);
   if(kind==='mega'){// each player starts holding one region; everything else is neutral
-    const rs=shuffle(M.regs.map((_,k)=>k));terr.forEach(t=>{t.owner=NEU;t.a=t.reg>=0?2:1});
-    const cs=rs.map(r=>[r,...regC(terr,r)]);const far=[cs[0]];
+    const rs=shuffle(M.regs.map((_,k)=>k).filter(r=>open.filter(t=>t.reg===r).length>=4));open.forEach(t=>{t.owner=NEU;t.a=t.reg>=0?2:1});
+    const cs=rs.map(r=>[r,...regC(open,r)]);const far=[cs[0]];
     while(far.length<n){let best=null,bd=-1;for(const c of cs){if(far.includes(c))continue;const d=Math.min(...far.map(f=>Math.hypot(f[1]-c[1],f[2]-c[2])));if(d>bd){bd=d;best=c}}far.push(best)}
-    shuffle(far).forEach(([r],p)=>terr.filter(t=>t.reg===r).forEach(t=>{t.owner=p;t.a=3}))}
-  else{shuffle(terr.map(t=>t.id)).forEach((id,k)=>terr[id].owner=k%n);
-    const total=kind==='world'?{2:40,3:35,4:30}[n]:{2:24,3:16,4:12}[n];
-    for(let p=0;p<n;p++){const mine=terr.filter(t=>t.owner===p);for(let k=mine.length;k<total;k++)pick(mine).a++}}
-  CL.kind=kind;setMode('classic');startTurnC()}
+    shuffle(far).forEach(([r],p)=>open.filter(t=>t.reg===r).forEach(t=>{t.owner=p;t.a=3}));
+    setMode('classic');if(nb)toast(nb+' hexes are '+HAZ_NAME);startTurnC();return}
+  CL.pool=kind==='world'?{2:40,3:35,4:30}[n]:{2:24,3:16,4:12}[n];
+  open.forEach(t=>{t.owner=NEU;t.a=0});
+  setMode('classic');
+  if(CL.opts.start>=3){CL.phase='draft';CL.cur=0;if(nb)toast(nb+' territories are '+HAZ_NAME);setupNext();return}
+  shuffle(open.map(t=>t.id)).forEach((id,k)=>{terr[id].owner=k%n;terr[id].a=1});
+  if(nb)toast(nb+' territories are '+HAZ_NAME);armiesStage();return}
+// block territories at random, keeping the open map in one piece and every region alive
+function blockTerr(terr,frac,minOpen){if(!frac)return 0;const want=Math.min(Math.round(terr.length*frac),Math.max(0,terr.length-minOpen));let n=0;
+  const conn=()=>{const op=terr.filter(t=>!t.blocked);if(!op.length)return false;const seen=new Set([op[0].id]),q=[op[0].id];while(q.length){for(const a of terr[q.pop()].adj)if(!terr[a].blocked&&!seen.has(a)){seen.add(a);q.push(a)}}return seen.size===op.length};
+  for(const t of shuffle(terr.slice())){if(n>=want)break;if(t.reg>=0&&terr.filter(u=>u.reg===t.reg&&!u.blocked).length<=2)continue;t.blocked=true;if(conn())n++;else t.blocked=false}
+  terr.forEach(t=>{if(t.blocked){t.owner=BLK;t.a=0}t.adj=t.adj.filter(a=>!terr[a].blocked)});return n}
+// picked territories: players take turns choosing
+function draftPickAI(p){const T=CL.terr;let best=null,bs=-1e9;for(const t of T){if(t.blocked||t.owner!==NEU)continue;
+  const mine=t.adj.filter(a=>T[a].owner===p).length,foe=t.adj.filter(a=>T[a].owner>=0&&T[a].owner<CL.n&&T[a].owner!==p).length;const ra=regAll(t.reg),rs=ra.length?ra.filter(u=>u.owner===p).length/ra.length:0,rf=ra.filter(u=>u.owner!==NEU&&u.owner!==p).length;
+  const sc=mine*2+rs*4-rf*1.5-foe*.5+(ra.length?3/ra.length:0)+R();if(sc>bs){bs=sc;best=t}}return best}
+function setupNext(){while(CL.phase==='draft'){const free=CL.terr.filter(t=>!t.blocked&&t.owner===NEU);if(!free.length){armiesStage();return}
+    if(CL.players[CL.cur].human){saveC();renderC();return}
+    const t=draftPickAI(CL.cur);t.owner=CL.cur;t.a=1;CL.cur=(CL.cur+1)%CL.n}}
+function armiesStage(){const st=CL.opts.start,n=CL.n;const mode=st===0||st===3?'even':st===1||st===4?'placed':'random';
+  for(let p=0;p<n;p++){const mine=ownedC(p);if(!mine.length)continue;let left=Math.max(0,CL.pool-mine.length);
+    if(mode==='even'){let k=0;while(left-->0){mine[k%mine.length].a++;k++}}
+    else if(mode==='random'||p>0){if(mode==='random')while(left-->0)pick(mine).a++;else autoPlace(p,left)}
+    else{CL.phase='place0';CL.cur=0;CL.reinf=left}}
+  if(CL.phase==='place0'){saveC();renderC();toast('Place your '+CL.reinf+' starting armies');return}
+  beginGame()}
+function beginGame(){CL.cur=0;CL.turnNo=1;startTurnC()}
+
 function regC(T,r){const a=T.filter(t=>t.reg===r);return[a.reduce((s,t)=>s+t.bx,0)/a.length,a.reduce((s,t)=>s+t.by,0)/a.length]}
 const ownedC=p=>CL.terr.filter(t=>t.owner===p);
-const regAll=r=>CL.terr.filter(t=>t.reg===r);
+const regAll=r=>CL.terr.filter(t=>t.reg===r&&!t.blocked);
 const regBonus=r=>CL.map.regs[r].b;
 const tName=t=>t.name||(t.reg>=0?CL.map.regs[t.reg].n+' (+'+CL.map.regs[t.reg].b+')':'Wilds');
 function incomeC(p){let k=Math.max(3,Math.floor(ownedC(p).length/3));CL.map.regs.forEach((_,r)=>{const a=regAll(r);if(a.length&&a.every(t=>t.owner===p))k+=regBonus(r)});return k}
-const TRADE=[4,6,8,10,12,15];const tradeVal=()=>CL.trades<6?TRADE[CL.trades]:15+5*(CL.trades-5);
+const tradeVal=()=>SEQS[(CL.opts&&CL.opts.seq)||0][1](CL.trades);
 function findSet(cards){const w=cards.map((c,i)=>[c,i]);
   for(let s=0;s<3;s++){const m=w.filter(([c])=>c===s||c===3).sort((a,b)=>(a[0]===3)-(b[0]===3));if(m.length>=3)return m.slice(0,3).map(x=>x[1])}
   const one=[0,1,2].map(s=>w.find(([c])=>c===s)).filter(Boolean),wild=w.filter(([c])=>c===3);if(one.length+wild.length>=3&&one.length>=1)return[...one,...wild].slice(0,3).map(x=>x[1]);return null}
@@ -543,6 +584,7 @@ function renderC(){const T=CL.terr,cur=CL.cur,hum=CL.players[cur].human;
   let st='';const sn=CL.sel>=0?tName(T[CL.sel]):'',tn=CL.tgt>=0?tName(T[CL.tgt]):'';
   if(CL.over)st=CL.winner===0?'You conquered the map!':CL.winner>=0?PNAME[CL.winner]+' won':'You were knocked out';
   else if(!hum)st=PNAME[cur]+' is moving…';
+  else if(CL.phase==='draft')st='Pick a territory: tap any grey one';else if(CL.phase==='place0')st=`Place your ${CL.reinf} starting armies`;
   else if(CL.phase==='reinforce')st=`Place ${CL.reinf} armies on your territories`;
   else if(CL.phase==='attack')st=CL.pend?'Move armies into your new territory':CL.sel<0?'Tap a glowing territory to attack from':CL.tgt<0?`${sn}: tap an enemy next to it`:`${sn} attacks ${tn}`;
   else st=CL.fortified?'Armies moved. Tap End turn':CL.sel<0?'Fortify: tap a glowing territory to move armies from it (or End turn)':CL.tgt<0?`From ${sn}: tap a glowing territory to move to`:`${sn} → ${tn}: how many?`;
@@ -553,9 +595,9 @@ function renderC(){const T=CL.terr,cur=CL.cur,hum=CL.players[cur].human;
   else{const mine=R.map((g,r)=>r).filter(r=>regAll(r).every(t=>t.owner===0));$('regions').innerHTML=`<span style="background:var(--card);color:var(--ink)">You hold ${mine.length} of ${R.length} realms${mine.length?' · +'+mine.reduce((s,r)=>s+R[r].b,0):''}</span>`}
   renderPanelC();
   const pl=CL.players[0];$('cCardsL').textContent=pl.cards.map(c=>SYM[c]).join(' ')||'none';
-  $('cMain').textContent=CL.phase==='reinforce'?'Auto place':CL.phase==='attack'?'End attack':'End turn';
+  $('cMain').textContent=CL.phase==='draft'?'Pick for me':CL.phase==='reinforce'||CL.phase==='place0'?'Auto place':CL.phase==='attack'?'End attack':'End turn';
   $('cMain').disabled=!hum||CL.busy||CL.over||!!CL.pend;$('cCards').disabled=!hum||CL.busy||CL.phase!=='reinforce'||!findSet(pl.cards);
-  $('cStepL').textContent=CL.phase==='attack'?(CL.blitz===false?'once':'blitz'):'+'+CL.step;$('cStep').firstChild.textContent=CL.phase==='attack'?'Dice':'Place';$('cStep').disabled=!hum||CL.phase==='fortify';
+  $('cStepL').textContent=CL.phase==='attack'?(CL.blitz===false?'once':'blitz'):'+'+CL.step;$('cStep').firstChild.textContent=CL.phase==='attack'?'Dice':'Place';$('cStep').disabled=!hum||CL.phase==='fortify'||CL.phase==='draft';
 }
 function reachC(from){const p=CL.terr[from].owner,seen=new Set([from]),q=[from];while(q.length){const t=CL.terr[q.pop()];for(const a of t.adj)if(!seen.has(a)&&CL.terr[a].owner===p){seen.add(a);q.push(a)}}seen.delete(from);return seen}
 const NS='http://www.w3.org/2000/svg';
@@ -574,7 +616,7 @@ function buildMapC(){const M=CL.map,T=CL.terr,C=M.cols,Rw=M.rows,big=M.kind!=='s
   for(let r=0;r<Rw;r++)for(let c=0;c<C;c++){const t=M.own[r*C+c];if(t<0)continue;const p=hc(c,r);const dirs=r%2?[[1,0,0],[1,1,1],[0,1,2],[-1,0,3],[0,-1,4],[1,-1,5]]:[[1,0,0],[0,1,1],[-1,1,2],[-1,0,3],[-1,-1,4],[0,-1,5]];
     for(const [dc,dr,k] of dirs){const a=c+dc,b=r+dr;let u=(a>=0&&b>=0&&a<C&&b<Rw)?M.own[b*C+a]:-2;if(u===t||(u>=0&&u<t))continue;const [x1,y1]=corner(p.x,p.y,k),[x2,y2]=corner(p.x,p.y,(k+1)%6);const rb=u<0||T[u].reg!==T[t].reg;
       h+=`<line class="${rb?'redge':'edge'}" x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"/>`}}
-  const Wd=FULL.w;for(const [a,b] of M.links){const A=T[a],B=T[b];if(Math.abs(A.bx-B.bx)>Wd/2){const [L,Rr]=A.bx<B.bx?[A,B]:[B,A];h+=`<line class="sea" x1="${L.bx}" y1="${L.by}" x2="${FULL.x}" y2="${L.by}"/><line class="sea" x1="${Rr.bx}" y1="${Rr.by}" x2="${FULL.x+FULL.w}" y2="${Rr.by}"/>`}else h+=`<line class="sea" x1="${A.bx}" y1="${A.by}" x2="${B.bx}" y2="${B.by}"/>`}
+  const Wd=FULL.w;for(const [a,b] of M.links){const A=T[a],B=T[b];if(A.blocked||B.blocked)continue;if(Math.abs(A.bx-B.bx)>Wd/2){const [L,Rr]=A.bx<B.bx?[A,B]:[B,A];h+=`<line class="sea" x1="${L.bx}" y1="${L.by}" x2="${FULL.x}" y2="${L.by}"/><line class="sea" x1="${Rr.bx}" y1="${Rr.by}" x2="${FULL.x+FULL.w}" y2="${Rr.by}"/>`}else h+=`<line class="sea" x1="${A.bx}" y1="${A.by}" x2="${B.bx}" y2="${B.by}"/>`}
   h+='</g><g id="gB">';
   for(const t of T){h+=`<g class="badge" data-b="${t.id}"><circle cx="${t.bx}" cy="${t.by}" r="${M.kind==='mega'?5.6:5.4}" fill="#f3ead7"/><text x="${t.bx}" y="${t.by}"></text>${t.name?`<text class="nm" x="${t.bx}" y="${t.by+9}">${t.name}</text>`:''}</g>`}
   h+='</g>';svg.innerHTML=h;
@@ -583,8 +625,8 @@ function renderMapC(){if(svg.dataset.map!==CL.mapId)buildMapC();const T=CL.terr,
   const tg=new Set();if(hum&&!CL.busy&&CL.sel<0&&!CL.pend&&!CL.fortified){if(CL.phase==='attack')T.forEach(t=>{if(t.owner===0&&t.a>=2&&t.adj.some(a=>T[a].owner!==0))tg.add(t.id)});else if(CL.phase==='fortify')T.forEach(t=>{if(t.owner===0&&t.a>=2&&reachC(t.id).size)tg.add(t.id)})}
   if(hum&&CL.sel>=0&&!CL.pend){if(CL.phase==='attack')T[CL.sel].adj.forEach(a=>{if(T[a].owner!==0)tg.add(a)});else if(CL.phase==='fortify')reachC(CL.sel).forEach(a=>tg.add(a))}
   if(!POLY){POLY=[];svg.querySelectorAll('#gH polygon').forEach(el=>{const t=+el.dataset.t;(POLY[t]=POLY[t]||[]).push(el)});BADGE=[...svg.querySelectorAll('#gB .badge')]}
-  for(const t of T){const col=t.owner===NEU?(t.reg<0?'#56656a':`hsl(${(t.reg*137)%360} 22% 58%)`):PCOL[t.owner];const ps=POLY[t.id]||[];if(ps.length&&ps[0].getAttribute('fill')!==col)ps.forEach(el=>el.setAttribute('fill',col));
-    const b=BADGE[t.id];const cls='badge'+(tg.has(t.id)?' tg':'')+(t.id===CL.sel||t.id===CL.tgt||(CL.fortified&&CL.lastMove&&CL.lastMove.includes(t.id))?' sel':'');if(b.getAttribute('class')!==cls)b.setAttribute('class',cls);const tx=b.children[1];if(tx.textContent!=String(t.a))tx.textContent=t.a}}
+  for(const t of T){const col=t.blocked?'#1a292d':t.owner===NEU?(t.reg<0?'#56656a':`hsl(${(t.reg*137)%360} 22% 58%)`):PCOL[t.owner];const ps=POLY[t.id]||[];if(ps.length&&ps[0].getAttribute('fill')!==col)ps.forEach(el=>el.setAttribute('fill',col));
+    const b=BADGE[t.id];const cls=t.blocked?'badge off':'badge'+(tg.has(t.id)?' tg':'')+(t.id===CL.sel||t.id===CL.tgt||(CL.fortified&&CL.lastMove&&CL.lastMove.includes(t.id))?' sel':'');if(b.getAttribute('class')!==cls)b.setAttribute('class',cls);const tx=b.children[1];if(tx.textContent!=String(t.a))tx.textContent=t.a}}
 // ----- zoom and pan for the big maps -----
 {const pts=new Map();let start=null,moved=false;
  const toMap=(cx,cy)=>{const r=svg.getBoundingClientRect();const s=Math.max(VB.w/r.width,VB.h/r.height);const ox=r.left+(r.width-VB.w/s)/2,oy=r.top+(r.height-VB.h/s)/2;return[VB.x+(cx-ox)*s,VB.y+(cy-oy)*s,s]};
@@ -615,6 +657,9 @@ function renderPanelC(){const el=$('cpanel');const hum=CL.players[CL.cur].human;
   if($('pX'))$('pX').onclick=()=>{CL.tgt=-1;renderC()}}
 // ----- human input -----
 function clickC(id){if(CL.over||CL.busy||!CL.players[CL.cur].human||CL.pend)return;const t=CL.terr[id];
+  if(t.blocked){toast(HAZ_NAME+': nobody can enter');return}
+  if(CL.phase==='draft'){if(t.owner!==NEU){toast('Already taken');return}t.owner=0;t.a=1;sfx('tick');CL.cur=(CL.cur+1)%CL.n;setupNext();renderC();return}
+  if(CL.phase==='place0'){if(t.owner!==0){toast('Place armies on your own territories');return}const n=CL.step==='All'?CL.reinf:Math.min(CL.step,CL.reinf);t.a+=n;CL.reinf-=n;sfx('tick');if(CL.reinf<=0)beginGame();else{saveC();renderC()}return}
   if(CL.phase==='reinforce'){if(t.owner!==0){toast('Place armies on your own territories');return}const n=CL.step==='All'?CL.reinf:Math.min(CL.step,CL.reinf);t.a+=n;CL.reinf-=n;sfx('tick');
     if(CL.reinf<=0){CL.phase='attack';toast('Attack! Tap one of your territories')}saveC();renderC();return}
   if(CL.phase==='attack'){if(t.owner===0){if(t.a<2){toast('Needs at least 2 armies to attack');return}CL.sel=id;CL.tgt=-1;sfx('tick');renderC();return}
@@ -623,6 +668,8 @@ function clickC(id){if(CL.over||CL.busy||!CL.players[CL.cur].human||CL.pend)retu
   if(CL.phase==='fortify'){if(CL.fortified){toast('One move per turn. Tap End turn');return}if(t.owner!==0){toast('Fortify moves armies between your own territories');return}if(CL.sel<0||CL.sel===id){if(CL.sel===id){CL.sel=CL.tgt=-1;renderC();return}if(t.a<2){toast('Needs at least 2 armies to move');return}if(!reachC(id).size){toast('No territory of yours is connected to it');return}CL.sel=id;CL.tgt=-1;sfx('tick');renderC();return}
     if(!reachC(CL.sel).has(id)){if(t.a>=2){CL.sel=id;CL.tgt=-1;renderC()}else toast('Not connected through your land');return}CL.tgt=id;sfx('tick');renderC()}}
 $('cMain').onclick=()=>{audio();if(CL.busy||CL.pend)return;
+  if(CL.phase==='draft'){const t=draftPickAI(0);if(t){t.owner=0;t.a=1;CL.cur=(CL.cur+1)%CL.n;setupNext();renderC()}return}
+  if(CL.phase==='place0'){autoPlace(0,CL.reinf);CL.reinf=0;beginGame();return}
   if(CL.phase==='reinforce'){autoPlace(0,CL.reinf);CL.reinf=0;CL.phase='attack';sfx('deal');saveC();renderC()}
   else if(CL.phase==='attack'){CL.phase='fortify';CL.sel=CL.tgt=-1;saveC();renderC()}
   else endTurnC()};
