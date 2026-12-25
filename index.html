@@ -433,7 +433,7 @@ function menuCard(){modal(`<h1>Overrun!</h1><p>Conquest games for your phone. Pr
   <li><b>Map start:</b> deal territories at random or take turns picking them, then spread starting armies evenly, at random, or place your own.</li>
   <li><b>${HAZ_NAME}:</b> some territories are blocked for the whole game. The open land always stays connected.</li>
   <li><b>Maps:</b> Small hex is quick. World has 42 territories on 6 continents. Mega hex makes every hex a territory, with big realms joined by narrow passes. Pinch or use + and − to zoom, drag to pan.</li>
-  <li><b>Fortify:</b> once per turn, move armies between two of your connected territories. Win by taking every territory.</li>
+  <li><b>Fortify:</b> one long move per turn through your connected territories, plus as many 1-step moves to a neighbouring territory of yours as you like. Armies that moved this turn can't move again. Win by taking every territory.</li>
   </ul></details>
   <details style="margin-top:8px"><summary style="font-weight:700">How the roguelike run works</summary>
   <ul class="rules">
@@ -586,7 +586,7 @@ function findSet(cards){const w=cards.map((c,i)=>[c,i]);
   const one=[0,1,2].map(s=>w.find(([c])=>c===s)).filter(Boolean),wild=w.filter(([c])=>c===3);if(one.length+wild.length>=3&&one.length>=1)return[...one,...wild].slice(0,3).map(x=>x[1]);return null}
 function tradeC(p){const pl=CL.players[p],st=findSet(pl.cards);if(!st)return 0;const v=tradeVal();CL.trades++;CL.deck.push(...st.map(i=>pl.cards[i]));shuffle(CL.deck);pl.cards=pl.cards.filter((_,i)=>!st.includes(i));return v}
 function nextAlive(p){for(let k=1;k<=CL.n;k++){const q=(p+k)%CL.n;if(CL.players[q].alive)return q}return p}
-function startTurnC(){if(CL.over)return;const p=CL.cur;CL.phase='reinforce';CL.reinf=incomeC(p);CL.captured=false;CL.sel=-1;CL.tgt=-1;CL.pend=null;CL.fortified=false;CL.lastMove=null;CL.plan=null;
+function startTurnC(){if(CL.over)return;const p=CL.cur;CL.phase='reinforce';CL.reinf=incomeC(p);CL.captured=false;CL.sel=-1;CL.tgt=-1;CL.pend=null;CL.fortified=false;CL.lastMove=null;CL.arr={};CL.moves=[];CL.plan=null;
   const pl=CL.players[p];
   if(pl.human){while(pl.cards.length>=5)CL.reinf+=tradeC(p);saveC();renderC();toast('Your turn: place '+CL.reinf+' armies');sfx('deal')}
   else{saveC();renderC();aiTurn()}}
@@ -602,7 +602,7 @@ function renderC(){const T=CL.terr,cur=CL.cur,hum=CL.players[cur].human;
   else if(CL.phase==='reinforce')st=`Place ${CL.reinf} armies on your territories`;
   else if(CL.phase==='attack'&&CL.plan)st=CL.plan.route.length?'Route: '+[CL.plan.from,...CL.plan.route].map(i=>tName(T[i]).replace(/ \(\+\d+\)/,'')).join(' → '):'Plan: tap enemy territories in the order to attack them';
   else if(CL.phase==='attack')st=CL.pend?'Move armies into your new territory':CL.sel<0?'Tap a glowing territory to attack from':CL.tgt<0?`${sn}: tap an enemy next to it`:`${sn} attacks ${tn}`;
-  else st=CL.fortified?'Armies moved. Tap End turn':CL.sel<0?'Fortify: tap a glowing territory to move armies from it (or End turn)':CL.tgt<0?`From ${sn}: tap a glowing territory to move to`:`${sn} → ${tn}: how many?`;
+  else st=CL.sel<0?(CL.fortified?'Long move used. You can still step armies 1 territory (or End turn)':'Fortify: one long move, plus 1-step moves for any army (or End turn)'):CL.tgt<0?`From ${sn}: tap a glowing territory to move to`:`${sn} → ${tn}: how many?`;
   $('cstat').textContent=st;
   renderMapC();
   const R=CL.map.regs;
@@ -615,6 +615,9 @@ function renderC(){const T=CL.terr,cur=CL.cur,hum=CL.players[cur].human;
   $('cStepL').textContent=CL.phase==='attack'?(CL.blitz===false?'once':'blitz'):'+'+CL.step;$('cStep').firstChild.textContent=CL.phase==='attack'?'Dice':'Place';$('cStep').disabled=!hum||CL.phase==='fortify';if(CL.phase==='draft'){$('cStep').firstChild.textContent='Pick all';$('cStepL').textContent='for me'}
 }
 function reachC(from){const p=CL.terr[from].owner,seen=new Set([from]),q=[from];while(q.length){const t=CL.terr[q.pop()];for(const a of t.adj)if(!seen.has(a)&&CL.terr[a].owner===p){seen.add(a);q.push(a)}}seen.delete(from);return seen}
+function fMax(id){const t=CL.terr[id];return t.a-Math.max(1,(CL.arr||{})[id]||0)}
+function fTargets(id){const t=CL.terr[id];if(fMax(id)<1)return new Set();if(!CL.fortified)return reachC(id);return new Set(t.adj.filter(a=>CL.terr[a].owner===t.owner))}
+function fMove(from,to,n){const T=CL.terr;CL.arr=CL.arr||{};CL.moves=CL.moves||[];const step=T[from].adj.includes(to);T[from].a-=n;T[to].a+=n;CL.arr[to]=(CL.arr[to]||0)+n;if(!step)CL.fortified=true;CL.moves.push([from,to]);CL.lastMove=[from,to];return step}
 const NS='http://www.w3.org/2000/svg';
 let VB=null,FULL=null,POLY=null,BADGE=null;
 function mapBounds(){const M=CL.map;return{x:-3,y:-3,w:HW*(M.cols+.5)+6,h:HR*(1.5*M.rows+.5)+6}}
@@ -637,12 +640,12 @@ function buildMapC(){const M=CL.map,T=CL.terr,C=M.cols,Rw=M.rows,big=M.kind!=='s
   h+='</g>';svg.innerHTML=h;
   POLY=null}
 function renderMapC(){if(svg.dataset.map!==CL.mapId)buildMapC();const T=CL.terr,hum=CL.players[CL.cur].human;
-  const tg=new Set();if(hum&&!CL.busy&&CL.sel<0&&!CL.pend&&!CL.fortified){if(CL.phase==='attack')T.forEach(t=>{if(t.owner===0&&t.a>=2&&t.adj.some(a=>T[a].owner!==0))tg.add(t.id)});else if(CL.phase==='fortify')T.forEach(t=>{if(t.owner===0&&t.a>=2&&reachC(t.id).size)tg.add(t.id)})}
+  const tg=new Set();if(hum&&!CL.busy&&CL.sel<0&&!CL.pend){if(CL.phase==='attack')T.forEach(t=>{if(t.owner===0&&t.a>=2&&t.adj.some(a=>T[a].owner!==0))tg.add(t.id)});else if(CL.phase==='fortify')T.forEach(t=>{if(t.owner===0&&fTargets(t.id).size)tg.add(t.id)})}
   const rt=new Map();if(hum&&CL.plan){const P=CL.plan;P.route.forEach((id,k)=>rt.set(id,k+1));const lastId=P.route.length?P.route[P.route.length-1]:P.from;T[lastId].adj.forEach(a=>{if(T[a].owner!==0&&!rt.has(a)&&!T[a].blocked)tg.add(a)})}
-  else if(hum&&CL.sel>=0&&!CL.pend){if(CL.phase==='attack')T[CL.sel].adj.forEach(a=>{if(T[a].owner!==0)tg.add(a)});else if(CL.phase==='fortify')reachC(CL.sel).forEach(a=>tg.add(a))}
+  else if(hum&&CL.sel>=0&&!CL.pend){if(CL.phase==='attack')T[CL.sel].adj.forEach(a=>{if(T[a].owner!==0)tg.add(a)});else if(CL.phase==='fortify')fTargets(CL.sel).forEach(a=>tg.add(a))}
   if(!POLY){POLY=[];svg.querySelectorAll('#gH polygon').forEach(el=>{const t=+el.dataset.t;(POLY[t]=POLY[t]||[]).push(el)});BADGE=[...svg.querySelectorAll('#gB .badge')]}
   for(const t of T){const col=t.blocked?'#1a292d':t.owner===NEU?(t.reg<0?'#56656a':`hsl(${(t.reg*137)%360} 22% 58%)`):PCOL[t.owner];const ps=POLY[t.id]||[];if(ps.length&&ps[0].getAttribute('fill')!==col)ps.forEach(el=>el.setAttribute('fill',col));
-    const b=BADGE[t.id];const cls=t.blocked?'badge off':'badge'+(tg.has(t.id)?' tg':'')+(t.id===CL.sel||t.id===CL.tgt||(CL.plan&&CL.plan.from===t.id)||(CL.fortified&&CL.lastMove&&CL.lastMove.includes(t.id))?' sel':'')+(rt.has(t.id)?' rt':'');if(b.getAttribute('class')!==cls)b.setAttribute('class',cls);const tx=b.children[1];const lab=rt.has(t.id)?rt.get(t.id)+'›'+t.a:String(t.a);if(tx.textContent!=lab)tx.textContent=lab}}
+    const b=BADGE[t.id];const cls=t.blocked?'badge off':'badge'+(tg.has(t.id)?' tg':'')+(t.id===CL.sel||t.id===CL.tgt||(CL.plan&&CL.plan.from===t.id)||(CL.phase==='fortify'&&CL.sel<0&&CL.lastMove&&CL.lastMove.includes(t.id))?' sel':'')+(rt.has(t.id)?' rt':'');if(b.getAttribute('class')!==cls)b.setAttribute('class',cls);const tx=b.children[1];const lab=rt.has(t.id)?rt.get(t.id)+'›'+t.a:String(t.a);if(tx.textContent!=lab)tx.textContent=lab}}
 // ----- zoom and pan for the big maps -----
 {const pts=new Map();let start=null,moved=false;
  const toMap=(cx,cy)=>{const r=svg.getBoundingClientRect();const s=Math.max(VB.w/r.width,VB.h/r.height);const ox=r.left+(r.width-VB.w/s)/2,oy=r.top+(r.height-VB.h/s)/2;return[VB.x+(cx-ox)*s,VB.y+(cy-oy)*s,s]};
@@ -661,17 +664,17 @@ function renderMapC(){if(svg.dataset.map!==CL.mapId)buildMapC();const T=CL.terr,
  $('zFit').onclick=()=>fitView();}
 function renderPanelC(){const el=$('cpanel');const hum=CL.players[CL.cur].human;let h='';
   if(hum&&!CL.busy&&CL.pend){const {from,to,min}=CL.pend,max=CL.terr[from].a-1;const half=Math.max(min,Math.ceil(max/2));
-    h=`<span class="lbl">Move armies: at least ${min}, up to ${max}</span><button class="btn" data-mv="${min}">${min}</button>${half>min&&half<max?`<button class="btn" data-mv="${half}">${half}</button>`:''}${max>min?`<button class="btn main" data-mv="${max}">All ${max}</button>`:''}`}
+    h=`<span class="lbl">Move in how many? (1 to ${max})</span><button class="btn" data-mv="${min}">${min}</button>${half>min&&half<max?`<button class="btn" data-mv="${half}">${half}</button>`:''}${max>min?`<button class="btn main" data-mv="${max}">All ${max}</button>`:''}`}
   else if(hum&&!CL.busy&&CL.phase==='attack'&&CL.plan){const P=CL.plan,src=CL.terr[P.from],max=src.a-1;P.force=Math.max(1,Math.min(P.force,max));
     h=`<span class="lbl">Route: ${P.route.length} target${P.route.length===1?'':'s'} · send ${P.force} of ${max} · leave ${P.keep} in each capture</span><button class="btn" id="pfM">−</button><button class="btn" id="pfA">${P.force===max?'All':'All '+max}</button><button class="btn" id="pfP">+</button><button class="btn" id="pfK">Leave ${P.keep}</button><button class="btn main" id="pGo"${P.route.length?'':' disabled'}>Go</button><button class="btn" id="pX">Cancel</button>`}
   else if(hum&&!CL.busy&&CL.phase==='attack'&&CL.sel>=0&&CL.tgt<0&&!CL.pend&&CL.terr[CL.sel].a>=2){h=`<span class="lbl">Tap an enemy next to it, or plan a route through several</span><button class="btn main" id="pPlan">Plan a route</button>`}
   else if(hum&&!CL.busy&&CL.phase==='attack'&&CL.tgt>=0){const a=CL.terr[CL.sel],d=CL.terr[CL.tgt];
     h=`<span class="lbl">${a.a} attack ${d.a}</span><button class="btn" id="pRoll">Roll</button><button class="btn main" id="pBlitz">Blitz</button><button class="btn" id="pX">Cancel</button>`}
-  else if(hum&&!CL.busy&&CL.phase==='fortify'&&CL.tgt>=0){const max=CL.terr[CL.sel].a-1,half=Math.ceil(max/2);
-    h=`<span class="lbl">Move armies from ${CL.terr[CL.sel].a} (1 must stay)</span>${max>1?'<button class="btn" data-fv="1">1</button>':''}${half>1&&half<max?`<button class="btn" data-fv="${half}">${half}</button>`:''}<button class="btn main" data-fv="${max}">${max>1?'All '+max:'Move 1'}</button><button class="btn" id="pX">Cancel</button>`}
+  else if(hum&&!CL.busy&&CL.phase==='fortify'&&CL.tgt>=0){const max=fMax(CL.sel),half=Math.ceil(max/2),isStep=CL.terr[CL.sel].adj.includes(CL.tgt);
+    h=`<span class="lbl">${isStep?'Step':'Long move'}: move up to ${max}</span>${max>1?'<button class="btn" data-fv="1">1</button>':''}${half>1&&half<max?`<button class="btn" data-fv="${half}">${half}</button>`:''}<button class="btn main" data-fv="${max}">${max>1?'All '+max:'Move 1'}</button><button class="btn" id="pX">Cancel</button>`}
   el.innerHTML=h;
   el.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>moveIn(+b.dataset.mv));
-  el.querySelectorAll('[data-fv]').forEach(b=>b.onclick=()=>{audio();const n=+b.dataset.fv;CL.terr[CL.sel].a-=n;CL.terr[CL.tgt].a+=n;sfx('deal');CL.lastMove=[CL.sel,CL.tgt];CL.sel=CL.tgt=-1;CL.fortified=true;toast('Moved '+n+(n>1?' armies':' army'));saveC();renderC()});
+  el.querySelectorAll('[data-fv]').forEach(b=>b.onclick=()=>{audio();const n=+b.dataset.fv;const st=fMove(CL.sel,CL.tgt,n);sfx('deal');CL.sel=CL.tgt=-1;toast((st?'Stepped ':'Long move: ')+n+(n>1?' armies':' army'));saveC();renderC()});
   if($('pRoll'))$('pRoll').onclick=()=>humanFight(false);if($('pBlitz'))$('pBlitz').onclick=()=>humanFight(true);
   if($('pX'))$('pX').onclick=()=>{CL.tgt=-1;CL.plan=null;renderC()};
   if($('pPlan'))$('pPlan').onclick=()=>{audio();const a=CL.terr[CL.sel];CL.plan={from:CL.sel,force:a.a-1,keep:1,route:[]};sfx('tick');renderC()};
@@ -701,8 +704,8 @@ function clickC(id){if(CL.over||CL.busy||!CL.players[CL.cur].human||CL.pend)retu
   if(CL.phase==='attack'){if(t.owner===0){if(t.a<2){toast('Needs at least 2 armies to attack');return}CL.sel=id;CL.tgt=-1;sfx('tick');renderC();return}
     if(CL.sel<0){toast('First tap one of your territories');return}if(!CL.terr[CL.sel].adj.includes(id)){toast('Not next to your selected territory');return}
     CL.tgt=id;sfx('tick');renderC();return}
-  if(CL.phase==='fortify'){if(CL.fortified){toast('One move per turn. Tap End turn');return}if(t.owner!==0){toast('Fortify moves armies between your own territories');return}if(CL.sel<0||CL.sel===id){if(CL.sel===id){CL.sel=CL.tgt=-1;renderC();return}if(t.a<2){toast('Needs at least 2 armies to move');return}if(!reachC(id).size){toast('No territory of yours is connected to it');return}CL.sel=id;CL.tgt=-1;sfx('tick');renderC();return}
-    if(!reachC(CL.sel).has(id)){if(t.a>=2){CL.sel=id;CL.tgt=-1;renderC()}else toast('Not connected through your land');return}CL.tgt=id;sfx('tick');renderC()}}
+  if(CL.phase==='fortify'){if(t.owner!==0){toast('Fortify moves armies between your own territories');return}if(CL.sel<0||CL.sel===id){if(CL.sel===id){CL.sel=CL.tgt=-1;renderC();return}if(fMax(id)<1){toast(t.a<2?'Needs at least 2 armies to move':'Armies that moved here this turn stay put');return}if(!fTargets(id).size){toast('No territory of yours to move to');return}CL.sel=id;CL.tgt=-1;sfx('tick');renderC();return}
+    if(!fTargets(CL.sel).has(id)){if(fMax(id)>=1&&fTargets(id).size){CL.sel=id;CL.tgt=-1;renderC()}else toast(CL.fortified&&reachC(CL.sel).has(id)?'Long move used: only 1-step moves now':'Not connected through your land');return}CL.tgt=id;sfx('tick');renderC()}}
 $('cMain').onclick=()=>{audio();if(CL.busy||CL.pend)return;
   if(CL.phase==='draft'){const t=draftPickAI(0);if(t){t.owner=0;t.a=1;CL.cur=(CL.cur+1)%CL.n;setupNext();renderC()}return}
   if(CL.phase==='place0'){autoPlace(0,CL.reinf);CL.reinf=0;beginGame();return}
@@ -724,7 +727,7 @@ async function fightC(a,d,blitz,speed,cap){cap=cap||1400;let last=null;const est
   return{won:d.a<=0,min:last?last.ad:1}}
 async function humanFight(blitz){const a=CL.terr[CL.sel],d=CL.terr[CL.tgt];if(a.a<2)return;CL.busy=true;renderC();
   const r=await fightC(a,d,blitz&&CL.blitz!==false,300);CL.busy=false;$('fight').hidden=true;
-  if(r.won){const prev=d.owner;d.owner=0;d.a=0;CL.captured=true;sfx('cap');CL.pend={from:a.id,to:d.id,min:Math.min(r.min,a.a-1)};afterCapture(0,prev);if(CL.over){d.a=a.a-1;a.a=1;saveC();renderC();return}if(a.a-1<=CL.pend.min){moveIn(a.a-1);return}}
+  if(r.won){const prev=d.owner;d.owner=0;d.a=0;CL.captured=true;sfx('cap');CL.pend={from:a.id,to:d.id,min:1};afterCapture(0,prev);if(CL.over){d.a=a.a-1;a.a=1;saveC();renderC();return}if(a.a-1<=CL.pend.min){moveIn(a.a-1);return}}
   else if(a.a<2){CL.tgt=-1;CL.sel=-1;toast('Attack stopped: only 1 army left')}
   saveC();renderC()}
 function moveIn(n){const {from,to}=CL.pend;n=Math.max(1,Math.min(n,CL.terr[from].a-1));CL.terr[from].a-=n;CL.terr[to].a+=n;CL.pend=null;CL.sel=CL.terr[to].a>=2?to:-1;CL.tgt=-1;sfx('deal');saveC();renderC();checkOverC()}
@@ -755,7 +758,8 @@ async function aiTurn(){if(CL.busy)return;CL.busy=true;const p=CL.cur,T=CL.terr,
     CL.sel=CL.tgt=-1;renderC();if(r.won)afterCapture(p,prev);await wait(sp);if(CL!==me)return}
   // fortify: biggest interior stack to a border neighbour
   if(!CL.over){const inner=ownedC(p).filter(t=>t.a>1&&t.adj.every(a=>T[a].owner===p)).sort((x,y)=>y.a-x.a)[0];
-    if(inner){const reach=[...reachC(inner.id)].map(i=>T[i]).filter(t=>t.adj.some(a=>T[a].owner!==p));if(reach.length){const to=reach.sort((x,y)=>x.a-y.a)[0];to.a+=inner.a-1;inner.a=1;renderC();await wait(sp);if(CL!==me)return}}}
+    if(inner){const reach=[...reachC(inner.id)].map(i=>T[i]).filter(t=>t.adj.some(a=>T[a].owner!==p));if(reach.length){const to=reach.sort((x,y)=>x.a-y.a)[0];CL.arr={};fMove(inner.id,to.id,inner.a-1);renderC();await wait(sp);if(CL!==me)return}}
+    CL.arr=CL.arr||{};let stepped=0;for(const t of ownedC(p)){if(fMax(t.id)<1||!t.adj.every(a=>T[a].owner===p))continue;const nb=t.adj.map(a=>T[a]).filter(e=>e.adj.some(a=>T[a].owner!==p)).sort((x,y)=>x.a-y.a)[0];if(nb){fMove(t.id,nb.id,fMax(t.id));stepped++}}if(stepped){renderC();await wait(sp);if(CL!==me)return}}
   }catch(err){console.error(err)}
   CL.busy=false;if(!CL.over)endTurnC()}
 function saveC(){try{localStorage.setItem('ov_classic',JSON.stringify(CL))}catch(e){}}
