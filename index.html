@@ -117,12 +117,13 @@ button{font:inherit;color:inherit;cursor:pointer}
 .pl b{font-size:17px}
 #cstat{text-align:center;font-weight:700;font-size:18px;min-height:26px;line-height:1.2}
 #cpanel{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;min-height:0}
-#cpanel .btn{flex:1 1 0;height:46px;font-size:18px}
+#cpanel .btn{flex:1 1 0;min-width:54px;height:46px;font-size:18px}
 #cpanel .lbl{flex-basis:100%;text-align:center;font-weight:700;font-size:16px}
 #cacts{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:6px}
 #map .badge.sel circle{stroke:#fff;stroke-width:2.4}
 #map.big{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;touch-action:none;overflow:hidden}
 #map .badge.off{display:none}
+#map .badge.rt circle{fill:var(--gold);stroke:#fff;stroke-width:1.8}
 #map .sea{stroke:var(--sand);stroke-width:1.2;stroke-dasharray:3 2.5;opacity:.75;pointer-events:none}
 #map .badge text.nm{font:700 5px 'Barlow Condensed',sans-serif;fill:#fff;paint-order:stroke;stroke:var(--dark);stroke-width:1.4px;pointer-events:none}
 #zoom{position:absolute;right:2px;bottom:2px;display:flex;flex-direction:column;gap:6px;z-index:3}
@@ -470,8 +471,8 @@ let MODE='run',CL=null;
 const PCOL=['#ff5a36','#4f8fe0','#f2c230','#a77be0','','','','','#7d8b8e'],PNAME=['You','Blue','Gold','Violet','','','','','Neutral'],SYM=['▲','■','●','★'];
 const NEU=8,BLK=9;
 const HAZ_NAME='Badlands';// his own name for blocked land; change here
-const STARTS=['Random territories, even armies','Random territories, placed armies','Random','Picked territories, even armies','Picked territories, placed armies','Picked territories, random armies'];
-const HAZ=[['None',0],['Light',.06],['Mild',.12],['Medium',.18],['Heavy',.25],['Extreme',.33],['Apocalypse',.42]];
+const STARTS=['Fair Deal: random territories, even armies','Deal & Deploy: random territories, you place your armies','Wild Deal: random territories, random armies','Fair Draft: pick territories in turns, even armies','Draft & Deploy: pick territories in turns, you place your armies','Wild Draft: pick territories in turns, random armies'];
+const HAZ=[['Open Land (none blocked)',0],['Dusty (about 6%)',.06],['Cracked (about 12%)',.12],['Rugged (about 18%)',.18],['Broken (about 25%)',.25],['Shattered (about 33%)',.33],['Wasteland (about 42%)',.42]];
 const SEQS=[['4, 6, 8, 10, 12, 15, 20…',i=>i<6?[4,6,8,10,12,15][i]:15+5*(i-5)],['5, 5, 5…',()=>5],['4, 4, 6, 6, 6, 8, 8, 8, 8, 10…',i=>{let v=4,k=2;while(i>=k){i-=k;v+=2;k++}return v}],['4, 5, 6…',i=>4+i],['4, 6, 8…',i=>4+2*i],['3, 6, 9…',i=>3+3*i],['4, 6, 8, 10, 15, 20…',i=>i<4?4+2*i:15+5*(i-4)],['5, 10, 15…',i=>5+5*i],['4, 6, 8, 10, 15, 20, 25, then 10s',i=>i<7?[4,6,8,10,15,20,25][i]:10]];
 let SETUP={start:2,haz:0,seq:0};try{Object.assign(SETUP,JSON.parse(localStorage.getItem('ov_setup')||'{}'))}catch(e){}let MAPPICK='small';try{MAPPICK=localStorage.getItem('ov_map')||'small'}catch(e){}
 const WORLD={"c":66,"r":33,"o":".........1..1.111.2222222222......................K.......................111111111...2222222..............J....KKKKKLLLL..L.........00000.11111.111.11..2222222......?????...JKKKKKKKKLLLLLLLMMMM.M..0000001111111111.11..222..===....?????CCCJJJKKKKKKKLLLLLLLMMMMMM...0000011111111...55...22........?????CCCCJJJJKKKKKKLLLLLLLMMMMMM...0....11133334...55...........>.??.?CCCCCJJJJKKKKKKLLLLLL...M............333333444.5555........>>>>AAACCCCCJJJJJKKKNNNNLLLLL..M............3333344445555..........>>AAAACCCCCJQQQQNNNNNNNNLLLL................666334444555...........@@AABBBCCCQQQQQQNNNNNNNLLL.................6666477775...........@@@@BBBBBBCCQQQQQQNNNNNNLL....................666677777...........@@@..BBSSSSSSQQQQQNNNNOOOL.PP.................66677777.............DDD....RSSSSSQQQTNOOOOO..PP...................6888777............DDDDDEEEERRSSSSTTTTOOOOOO......................888...............DDDDDDEEE.RR.SSTTTTTUOOOO.........................8...............DDDDDDEEEERRRR..TTTTUUUOO.........................8...............DDDDDEEEERRRR...TTT.UUU...........................................DDDDDDEEEERRR....T...UUU..........................................DDDDGGGEFFFF.....T....U................................9999........DDDGGGGGFFFF.....T...................................99999............GGGGFFF...........VV.............................99999;;..........GGGGFF...........VVVVV...........................:::9;;;;.........GGGGF............VVVVWWWWW........................:::;;;;;.........GGGGH............VVVV..WW........................:::;;;;.........GGGGHH................W.W..........................::;;;;.........HHHHHH.I.............XXWWW.........................::;;;;.........HHHHH.I............XXXXYYY.........................<<<;;...........HHHH.I............XXXXYYYY........................<<<<............HHH...............XXXXYYYY........................<<<<.............HH...............XXXXYYYY.......................<<<<...............................X...YYY.........................<<......................................Y........................<<................................................................<<...............................................","n":["Alaska","Yukon","Greenland","Prairies","Ontario","Quebec","Pacific States","Atlantic States","Mexico","Gran Colombia","Andes","Brazil","Pampas","Iceland","Britain","Scandinavia","Iberia & Gaul","Central Europe","Balkans","Russia","Maghreb","Egypt","Horn of Africa","Congo","Southern Africa","Madagascar","Ural","Siberia","Yakutia","Kamchatka","Mongolia","China","Japan","Turan","Arabia","Persia","India","Indochina","Indonesia","New Guinea","West Australia","East Australia"],"g":[0,0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,2,2,2,3,3,3,3,3,3,4,4,4,4,4,4,4,4,4,4,4,4,5,5,5,5],"R":[["North America",5],["South America",2],["Europe",5],["Africa",3],["Asia",7],["Oceania",2]],"l":[[0,29],[2,5],[1,2],[13,14],[13,15],[11,20],[18,21],[24,25],[22,25],[29,32],[31,32],[37,38],[38,40],[8,9],[18,20]]};
@@ -488,7 +489,14 @@ function mapSmall(){const m=genMap(16,4);const nR=4,size=[0,0,0,0];m.T.forEach(t
   return{kind:'small',cols:COLS,rows:ROWS,own:m.own,regs:[0,1,2,3].map(r=>({n:REG_NAME[r],b:Math.max(2,size[r]-1)})),links:[],terr:buildTerr(m.own,COLS,ROWS,m.T.length,m.T.map(t=>t.reg),[],null)}}
 function mapWorld(){const own=[...WORLD.o].map(ch=>ch==='.'?-1:ch.charCodeAt(0)-48);
   return{kind:'world',cols:WORLD.c,rows:WORLD.r,own,regs:WORLD.R.map(([n,b])=>({n,b})),links:WORLD.l,terr:buildTerr(own,WORLD.c,WORLD.r,WORLD.n.length,WORLD.g,WORLD.l,WORLD.n)}}
-function mapMega(){const C=26,Rw=38,own=Array(C*Rw).fill(-1),st=Array(C*Rw).fill(-1);const cen=[];
+function mapMega(){for(let k=0;k<60;k++){const m=mapMega1();if(megaOK(m.terr))return m}return mapMega1()}
+// every realm must keep at least two separate ways in: removing any one corridor hex never cuts it off
+function megaOK(T){const open=t=>!t.blocked;const regs=[...new Set(T.filter(t=>t.reg>=0&&open(t)).map(t=>t.reg))];const cor=T.filter(t=>t.reg<0&&open(t));
+  for(const r of regs){const mine=T.filter(t=>t.reg===r&&open(t));const reach=cut=>{const seen=new Set(mine.map(t=>t.id)),q=mine.map(t=>t.id);while(q.length){for(const a of T[q.pop()].adj){const u=T[a];if(!open(u)||u.id===cut||seen.has(a))continue;if(u.reg>=0&&u.reg!==r)return true;seen.add(a);q.push(a)}}return false};
+    const near=new Set();mine.forEach(t=>t.adj.forEach(a=>{if(T[a].reg<0&&open(T[a]))near.add(a)}));if(!reach(-1))return false;
+    // only corridor hexes this realm can reach matter; check each one
+    for(const c of cor){if(!reach(c.id))return false}}return true}
+function mapMega1(){const C=26,Rw=38,own=Array(C*Rw).fill(-1),st=Array(C*Rw).fill(-1);const cen=[];
   const cub=([c,r])=>{const x=c-(r-(r&1))/2;return[x,r,-x-r]};const hexd=(a,b)=>{const A=cub(a),B=cub(b);return Math.max(Math.abs(A[0]-B[0]),Math.abs(A[1]-B[1]),Math.abs(A[2]-B[2]))};
   const cc=i=>[i%C,i/C|0];
   // big areas on a jittered honeycomb, so every area has several neighbours
@@ -511,7 +519,8 @@ function mapMega(){const C=26,Rw=38,own=Array(C*Rw).fill(-1),st=Array(C*Rw).fill
   const ok=path=>path.every(i=>!cor.has(i)&&(()=>{const [c,r]=cc(i);return nbM(c,r,C,Rw).every(([x,y])=>!cor.has(y*C+x))})());
   for(const e of cand){const [d,a,b,path]=e;if(f(a)!==f(b)&&ok(path)){par[f(a)]=f(b);path.forEach(i=>cor.add(i));deg[a]++;deg[b]++;used.push(e)}}
   // extra corridors make a web with loops: every area gets 3 or more ways in when it can
-  for(const e of shuffle(cand.slice())){const [d,a,b,path]=e;if(used.includes(e))continue;if(deg[a]<4&&deg[b]<4&&R()<.7&&ok(path)){path.forEach(i=>cor.add(i));deg[a]++;deg[b]++;used.push(e)}}
+  for(const e of shuffle(cand.slice())){const [d,a,b,path]=e;if(used.includes(e))continue;if(deg[a]<4&&deg[b]<4&&R()<.8&&ok(path)){path.forEach(i=>cor.add(i));deg[a]++;deg[b]++;used.push(e)}}
+  for(let pass=0;pass<2;pass++)for(const e of cand){const [d,a,b,path]=e;if(used.includes(e))continue;if((deg[a]<2||deg[b]<2)&&path.every(i=>!cor.has(i))){path.forEach(i=>cor.add(i));deg[a]++;deg[b]++;used.push(e)}}
   // if anything is still cut off, join it with a looser corridor
   for(const e of cand){const [d,a,b,path]=e;if(f(a)!==f(b)){par[f(a)]=f(b);path.forEach(i=>cor.add(i))}}
   cen.forEach((_,k)=>{if(cen.some((_,j)=>j!==k&&f(j)===f(k)))return});
@@ -525,7 +534,7 @@ function mapMega(){const C=26,Rw=38,own=Array(C*Rw).fill(-1),st=Array(C*Rw).fill
 function newClassic(n,kind){kind=kind||'small';const M=kind==='world'?mapWorld():kind==='mega'?mapMega():mapSmall();const terr=M.terr;delete M.terr;
   CL={n,map:M,mapId:kind+Date.now(),terr,players:[...Array(n)].map((_,i)=>({cards:[],alive:true,human:i===0})),cur:0,phase:'reinforce',reinf:0,sel:-1,tgt:-1,trades:0,captured:false,turnNo:1,over:false,step:1,pend:null,deck:shuffle([...terr.slice(0,Math.min(terr.length,60)).map((t,k)=>k%3),3,3]),busy:false};
   CL.opts={...SETUP};CL.kind=kind;
-  const nb=blockTerr(terr,HAZ[CL.opts.haz][1],kind==='mega'?n*12:n*4);
+  const nb=blockTerr(terr,HAZ[CL.opts.haz][1],kind==='mega'?n*12:n*4,kind==='mega');
   const open=terr.filter(t=>!t.blocked);
   if(kind==='mega'){// each player starts holding one region; everything else is neutral
     const rs=shuffle(M.regs.map((_,k)=>k).filter(r=>open.filter(t=>t.reg===r).length>=4));open.forEach(t=>{t.owner=NEU;t.a=t.reg>=0?2:1});
@@ -540,9 +549,9 @@ function newClassic(n,kind){kind=kind||'small';const M=kind==='world'?mapWorld()
   shuffle(open.map(t=>t.id)).forEach((id,k)=>{terr[id].owner=k%n;terr[id].a=1});
   if(nb)toast(nb+' territories are '+HAZ_NAME);armiesStage();return}
 // block territories at random, keeping the open map in one piece and every region alive
-function blockTerr(terr,frac,minOpen){if(!frac)return 0;const want=Math.min(Math.round(terr.length*frac),Math.max(0,terr.length-minOpen));let n=0;
+function blockTerr(terr,frac,minOpen,mega){if(!frac)return 0;const want=Math.min(Math.round(terr.length*frac),Math.max(0,terr.length-minOpen));let n=0;
   const conn=()=>{const op=terr.filter(t=>!t.blocked);if(!op.length)return false;const seen=new Set([op[0].id]),q=[op[0].id];while(q.length){for(const a of terr[q.pop()].adj)if(!terr[a].blocked&&!seen.has(a)){seen.add(a);q.push(a)}}return seen.size===op.length};
-  for(const t of shuffle(terr.slice())){if(n>=want)break;if(t.reg>=0&&terr.filter(u=>u.reg===t.reg&&!u.blocked).length<=2)continue;t.blocked=true;if(conn())n++;else t.blocked=false}
+  for(const t of shuffle(terr.slice())){if(n>=want)break;if(t.reg>=0&&terr.filter(u=>u.reg===t.reg&&!u.blocked).length<=2)continue;t.blocked=true;if(conn()&&(!mega||megaOK(terr)))n++;else t.blocked=false}
   terr.forEach(t=>{if(t.blocked){t.owner=BLK;t.a=0}t.adj=t.adj.filter(a=>!terr[a].blocked)});return n}
 // picked territories: players take turns choosing
 function draftPickAI(p){const T=CL.terr;let best=null,bs=-1e9;for(const t of T){if(t.blocked||t.owner!==NEU)continue;
@@ -572,7 +581,7 @@ function findSet(cards){const w=cards.map((c,i)=>[c,i]);
   const one=[0,1,2].map(s=>w.find(([c])=>c===s)).filter(Boolean),wild=w.filter(([c])=>c===3);if(one.length+wild.length>=3&&one.length>=1)return[...one,...wild].slice(0,3).map(x=>x[1]);return null}
 function tradeC(p){const pl=CL.players[p],st=findSet(pl.cards);if(!st)return 0;const v=tradeVal();CL.trades++;CL.deck.push(...st.map(i=>pl.cards[i]));shuffle(CL.deck);pl.cards=pl.cards.filter((_,i)=>!st.includes(i));return v}
 function nextAlive(p){for(let k=1;k<=CL.n;k++){const q=(p+k)%CL.n;if(CL.players[q].alive)return q}return p}
-function startTurnC(){if(CL.over)return;const p=CL.cur;CL.phase='reinforce';CL.reinf=incomeC(p);CL.captured=false;CL.sel=-1;CL.tgt=-1;CL.pend=null;CL.fortified=false;CL.lastMove=null;
+function startTurnC(){if(CL.over)return;const p=CL.cur;CL.phase='reinforce';CL.reinf=incomeC(p);CL.captured=false;CL.sel=-1;CL.tgt=-1;CL.pend=null;CL.fortified=false;CL.lastMove=null;CL.plan=null;
   const pl=CL.players[p];
   if(pl.human){while(pl.cards.length>=5)CL.reinf+=tradeC(p);saveC();renderC();toast('Your turn: place '+CL.reinf+' armies');sfx('deal')}
   else{saveC();renderC();aiTurn()}}
@@ -586,6 +595,7 @@ function renderC(){const T=CL.terr,cur=CL.cur,hum=CL.players[cur].human;
   else if(!hum)st=PNAME[cur]+' is moving…';
   else if(CL.phase==='draft')st='Pick a territory: tap any grey one';else if(CL.phase==='place0')st=`Place your ${CL.reinf} starting armies`;
   else if(CL.phase==='reinforce')st=`Place ${CL.reinf} armies on your territories`;
+  else if(CL.phase==='attack'&&CL.plan)st=CL.plan.route.length?'Route: '+[CL.plan.from,...CL.plan.route].map(i=>tName(T[i]).replace(/ \(\+\d+\)/,'')).join(' → '):'Plan: tap enemy territories in the order to attack them';
   else if(CL.phase==='attack')st=CL.pend?'Move armies into your new territory':CL.sel<0?'Tap a glowing territory to attack from':CL.tgt<0?`${sn}: tap an enemy next to it`:`${sn} attacks ${tn}`;
   else st=CL.fortified?'Armies moved. Tap End turn':CL.sel<0?'Fortify: tap a glowing territory to move armies from it (or End turn)':CL.tgt<0?`From ${sn}: tap a glowing territory to move to`:`${sn} → ${tn}: how many?`;
   $('cstat').textContent=st;
@@ -623,10 +633,11 @@ function buildMapC(){const M=CL.map,T=CL.terr,C=M.cols,Rw=M.rows,big=M.kind!=='s
   POLY=null}
 function renderMapC(){if(svg.dataset.map!==CL.mapId)buildMapC();const T=CL.terr,hum=CL.players[CL.cur].human;
   const tg=new Set();if(hum&&!CL.busy&&CL.sel<0&&!CL.pend&&!CL.fortified){if(CL.phase==='attack')T.forEach(t=>{if(t.owner===0&&t.a>=2&&t.adj.some(a=>T[a].owner!==0))tg.add(t.id)});else if(CL.phase==='fortify')T.forEach(t=>{if(t.owner===0&&t.a>=2&&reachC(t.id).size)tg.add(t.id)})}
-  if(hum&&CL.sel>=0&&!CL.pend){if(CL.phase==='attack')T[CL.sel].adj.forEach(a=>{if(T[a].owner!==0)tg.add(a)});else if(CL.phase==='fortify')reachC(CL.sel).forEach(a=>tg.add(a))}
+  const rt=new Map();if(hum&&CL.plan){const P=CL.plan;P.route.forEach((id,k)=>rt.set(id,k+1));const lastId=P.route.length?P.route[P.route.length-1]:P.from;T[lastId].adj.forEach(a=>{if(T[a].owner!==0&&!rt.has(a)&&!T[a].blocked)tg.add(a)})}
+  else if(hum&&CL.sel>=0&&!CL.pend){if(CL.phase==='attack')T[CL.sel].adj.forEach(a=>{if(T[a].owner!==0)tg.add(a)});else if(CL.phase==='fortify')reachC(CL.sel).forEach(a=>tg.add(a))}
   if(!POLY){POLY=[];svg.querySelectorAll('#gH polygon').forEach(el=>{const t=+el.dataset.t;(POLY[t]=POLY[t]||[]).push(el)});BADGE=[...svg.querySelectorAll('#gB .badge')]}
   for(const t of T){const col=t.blocked?'#1a292d':t.owner===NEU?(t.reg<0?'#56656a':`hsl(${(t.reg*137)%360} 22% 58%)`):PCOL[t.owner];const ps=POLY[t.id]||[];if(ps.length&&ps[0].getAttribute('fill')!==col)ps.forEach(el=>el.setAttribute('fill',col));
-    const b=BADGE[t.id];const cls=t.blocked?'badge off':'badge'+(tg.has(t.id)?' tg':'')+(t.id===CL.sel||t.id===CL.tgt||(CL.fortified&&CL.lastMove&&CL.lastMove.includes(t.id))?' sel':'');if(b.getAttribute('class')!==cls)b.setAttribute('class',cls);const tx=b.children[1];if(tx.textContent!=String(t.a))tx.textContent=t.a}}
+    const b=BADGE[t.id];const cls=t.blocked?'badge off':'badge'+(tg.has(t.id)?' tg':'')+(t.id===CL.sel||t.id===CL.tgt||(CL.plan&&CL.plan.from===t.id)||(CL.fortified&&CL.lastMove&&CL.lastMove.includes(t.id))?' sel':'')+(rt.has(t.id)?' rt':'');if(b.getAttribute('class')!==cls)b.setAttribute('class',cls);const tx=b.children[1];const lab=rt.has(t.id)?rt.get(t.id)+'›'+t.a:String(t.a);if(tx.textContent!=lab)tx.textContent=lab}}
 // ----- zoom and pan for the big maps -----
 {const pts=new Map();let start=null,moved=false;
  const toMap=(cx,cy)=>{const r=svg.getBoundingClientRect();const s=Math.max(VB.w/r.width,VB.h/r.height);const ox=r.left+(r.width-VB.w/s)/2,oy=r.top+(r.height-VB.h/s)/2;return[VB.x+(cx-ox)*s,VB.y+(cy-oy)*s,s]};
@@ -646,6 +657,9 @@ function renderMapC(){if(svg.dataset.map!==CL.mapId)buildMapC();const T=CL.terr,
 function renderPanelC(){const el=$('cpanel');const hum=CL.players[CL.cur].human;let h='';
   if(hum&&!CL.busy&&CL.pend){const {from,to,min}=CL.pend,max=CL.terr[from].a-1;const half=Math.max(min,Math.ceil(max/2));
     h=`<span class="lbl">Move armies: at least ${min}, up to ${max}</span><button class="btn" data-mv="${min}">${min}</button>${half>min&&half<max?`<button class="btn" data-mv="${half}">${half}</button>`:''}${max>min?`<button class="btn main" data-mv="${max}">All ${max}</button>`:''}`}
+  else if(hum&&!CL.busy&&CL.phase==='attack'&&CL.plan){const P=CL.plan,src=CL.terr[P.from],max=src.a-1;P.force=Math.max(1,Math.min(P.force,max));
+    h=`<span class="lbl">Route: ${P.route.length} target${P.route.length===1?'':'s'} · send ${P.force} of ${max} · leave ${P.keep} in each capture</span><button class="btn" id="pfM">−</button><button class="btn" id="pfA">${P.force===max?'All':'All '+max}</button><button class="btn" id="pfP">+</button><button class="btn" id="pfK">Leave ${P.keep}</button><button class="btn main" id="pGo"${P.route.length?'':' disabled'}>Go</button><button class="btn" id="pX">Cancel</button>`}
+  else if(hum&&!CL.busy&&CL.phase==='attack'&&CL.sel>=0&&CL.tgt<0&&!CL.pend&&CL.terr[CL.sel].a>=2){h=`<span class="lbl">Tap an enemy next to it, or plan a route through several</span><button class="btn main" id="pPlan">Plan a route</button>`}
   else if(hum&&!CL.busy&&CL.phase==='attack'&&CL.tgt>=0){const a=CL.terr[CL.sel],d=CL.terr[CL.tgt];
     h=`<span class="lbl">${a.a} attack ${d.a}</span><button class="btn" id="pRoll">Roll</button><button class="btn main" id="pBlitz">Blitz</button><button class="btn" id="pX">Cancel</button>`}
   else if(hum&&!CL.busy&&CL.phase==='fortify'&&CL.tgt>=0){const max=CL.terr[CL.sel].a-1,half=Math.ceil(max/2);
@@ -654,7 +668,20 @@ function renderPanelC(){const el=$('cpanel');const hum=CL.players[CL.cur].human;
   el.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>moveIn(+b.dataset.mv));
   el.querySelectorAll('[data-fv]').forEach(b=>b.onclick=()=>{audio();const n=+b.dataset.fv;CL.terr[CL.sel].a-=n;CL.terr[CL.tgt].a+=n;sfx('deal');CL.lastMove=[CL.sel,CL.tgt];CL.sel=CL.tgt=-1;CL.fortified=true;toast('Moved '+n+(n>1?' armies':' army'));saveC();renderC()});
   if($('pRoll'))$('pRoll').onclick=()=>humanFight(false);if($('pBlitz'))$('pBlitz').onclick=()=>humanFight(true);
-  if($('pX'))$('pX').onclick=()=>{CL.tgt=-1;renderC()}}
+  if($('pX'))$('pX').onclick=()=>{CL.tgt=-1;CL.plan=null;renderC()};
+  if($('pPlan'))$('pPlan').onclick=()=>{audio();const a=CL.terr[CL.sel];CL.plan={from:CL.sel,force:a.a-1,keep:1,route:[]};sfx('tick');renderC()};
+  if(CL.plan){const P=CL.plan,max=CL.terr[P.from].a-1;if($('pfM'))$('pfM').onclick=()=>{P.force=Math.max(1,P.force-1);renderC()};if($('pfP'))$('pfP').onclick=()=>{P.force=Math.min(max,P.force+1);renderC()};
+    if($('pfA'))$('pfA').onclick=()=>{P.force=max;renderC()};if($('pfK'))$('pfK').onclick=()=>{P.keep=P.keep>=3?1:P.keep+1;renderC()};if($('pGo'))$('pGo').onclick=()=>runPlan()}}
+// planned route: one force moves along the targets in order, leaving some armies in each capture
+async function runPlan(){const P=CL.plan,T=CL.terr,src=T[P.from];let force=Math.min(P.force,src.a-1);if(force<1||!P.route.length)return;
+  src.a-=force;CL.busy=true;CL.sel=-1;CL.tgt=-1;renderC();let at=src,done=0;
+  for(let k=0;k<P.route.length;k++){const d=T[P.route[k]];if(d.owner===0||!at.adj.includes(d.id))break;
+    const v={a:force+1};CL.sel=at.id;CL.tgt=d.id;renderMapC();const r=await fightC(v,d,true,260,900);force=v.a-1;
+    if(!r.won){break}
+    const prev=d.owner;d.owner=0;CL.captured=true;sfx('cap');const last=k===P.route.length-1;let stay=last?force:Math.max(1,Math.min(P.keep,force));if(force-stay<1)stay=force;d.a=stay;force-=stay;done++;at=d;afterCapture(0,prev);
+    if(CL.over||force<1)break;await wait(150)}
+  if(force>0)at.a+=force;
+  $('fight').hidden=true;CL.busy=false;CL.plan=null;CL.sel=-1;CL.tgt=-1;toast(done?`Route: took ${done} of ${P.route.length}`:'The route was stopped at the first target');saveC();renderC();checkOverC()}
 // ----- human input -----
 function clickC(id){if(CL.over||CL.busy||!CL.players[CL.cur].human||CL.pend)return;const t=CL.terr[id];
   if(t.blocked){toast(HAZ_NAME+': nobody can enter');return}
@@ -662,6 +689,10 @@ function clickC(id){if(CL.over||CL.busy||!CL.players[CL.cur].human||CL.pend)retu
   if(CL.phase==='place0'){if(t.owner!==0){toast('Place armies on your own territories');return}const n=CL.step==='All'?CL.reinf:Math.min(CL.step,CL.reinf);t.a+=n;CL.reinf-=n;sfx('tick');if(CL.reinf<=0)beginGame();else{saveC();renderC()}return}
   if(CL.phase==='reinforce'){if(t.owner!==0){toast('Place armies on your own territories');return}const n=CL.step==='All'?CL.reinf:Math.min(CL.step,CL.reinf);t.a+=n;CL.reinf-=n;sfx('tick');
     if(CL.reinf<=0){CL.phase='attack';toast('Attack! Tap one of your territories')}saveC();renderC();return}
+  if(CL.phase==='attack'&&CL.plan){const P=CL.plan;if(P.route.length&&P.route[P.route.length-1]===id){P.route.pop();renderC();return}
+    const lastId=P.route.length?P.route[P.route.length-1]:P.from;if(t.owner===0){toast('Tap enemy territories in the order to attack them');return}
+    if(P.route.includes(id)){toast('Already in the route');return}if(!CL.terr[lastId].adj.includes(id)){toast('Must be next to the last step of the route');return}
+    P.route.push(id);sfx('tick');renderC();return}
   if(CL.phase==='attack'){if(t.owner===0){if(t.a<2){toast('Needs at least 2 armies to attack');return}CL.sel=id;CL.tgt=-1;sfx('tick');renderC();return}
     if(CL.sel<0){toast('First tap one of your territories');return}if(!CL.terr[CL.sel].adj.includes(id)){toast('Not next to your selected territory');return}
     CL.tgt=id;sfx('tick');renderC();return}
@@ -671,7 +702,7 @@ $('cMain').onclick=()=>{audio();if(CL.busy||CL.pend)return;
   if(CL.phase==='draft'){const t=draftPickAI(0);if(t){t.owner=0;t.a=1;CL.cur=(CL.cur+1)%CL.n;setupNext();renderC()}return}
   if(CL.phase==='place0'){autoPlace(0,CL.reinf);CL.reinf=0;beginGame();return}
   if(CL.phase==='reinforce'){autoPlace(0,CL.reinf);CL.reinf=0;CL.phase='attack';sfx('deal');saveC();renderC()}
-  else if(CL.phase==='attack'){CL.phase='fortify';CL.sel=CL.tgt=-1;saveC();renderC()}
+  else if(CL.phase==='attack'){CL.phase='fortify';CL.plan=null;CL.sel=CL.tgt=-1;saveC();renderC()}
   else endTurnC()};
 $('cCards').onclick=()=>{audio();const v=tradeC(0);if(v){CL.reinf+=v;toast('Cards traded: +'+v+' armies');sfx('coin');saveC();renderC()}};
 $('cStep').onclick=()=>{audio();if(CL.phase==='attack'){CL.blitz=CL.blitz===false;}else CL.step=CL.step===1?5:CL.step===5?'All':1;renderC()};
@@ -682,11 +713,13 @@ function autoPlace(p,n){const T=CL.terr;const b=ownedC(p).filter(t=>t.adj.some(a
 function roundC(a,d){const ad=Math.min(3,a.a-1),dd=Math.min(2,d.a);const av=[...Array(ad)].map(()=>1+ri(6)).sort((x,y)=>y-x),dv=[...Array(dd)].map(()=>1+ri(6)).sort((x,y)=>y-x);const res=[];
   for(let k=0;k<Math.min(ad,dd);k++){if(av[k]>dv[k]){d.a--;res.push(1)}else{a.a--;res.push(0)}}return{av,dv,res,ad}}
 function showRoll(r){const f=$('fight');f.hidden=false;f.innerHTML=`<div class="side">${r.av.map((v,k)=>`<span class="fd roll ${r.res[k]===1?'win':r.res[k]===0?'lose':''}">${v}</span>`).join('')}</div><span class="vs">vs</span><div class="side">${r.dv.map((v,k)=>`<span class="fd def roll ${r.res[k]===0?'win':r.res[k]===1?'lose':''}">${v}</span>`).join('')}</div>`}
-async function fightC(a,d,blitz,speed){let last=null;do{last=roundC(a,d);showRoll(last);sfx(last.res.includes(1)?'hit':'bad');renderMapC();await wait(speed)}while(blitz&&d.a>0&&a.a>1);
+// a whole battle takes at most CAP ms: big stacks roll several rounds per step
+async function fightC(a,d,blitz,speed,cap){cap=cap||1400;let last=null;const est=blitz?Math.max(1,Math.ceil((a.a+d.a)/2.2)):1;const batch=Math.max(1,Math.ceil(est*speed/cap));const per=Math.max(30,Math.min(speed,cap/Math.ceil(est/batch)));
+  do{for(let k=0;k<batch&&(k===0||(d.a>0&&a.a>1));k++)last=roundC(a,d);showRoll(last);sfx(last.res.includes(1)?'hit':'bad');renderMapC();await wait(per)}while(blitz&&d.a>0&&a.a>1);
   return{won:d.a<=0,min:last?last.ad:1}}
 async function humanFight(blitz){const a=CL.terr[CL.sel],d=CL.terr[CL.tgt];if(a.a<2)return;CL.busy=true;renderC();
   const r=await fightC(a,d,blitz&&CL.blitz!==false,300);CL.busy=false;$('fight').hidden=true;
-  if(r.won){const prev=d.owner;d.owner=0;d.a=0;CL.captured=true;sfx('cap');CL.pend={from:a.id,to:d.id,min:Math.min(r.min,a.a-1)};afterCapture(0,prev);if(a.a-1<=CL.pend.min){moveIn(a.a-1);return}}
+  if(r.won){const prev=d.owner;d.owner=0;d.a=0;CL.captured=true;sfx('cap');CL.pend={from:a.id,to:d.id,min:Math.min(r.min,a.a-1)};afterCapture(0,prev);if(CL.over){d.a=a.a-1;a.a=1;saveC();renderC();return}if(a.a-1<=CL.pend.min){moveIn(a.a-1);return}}
   else if(a.a<2){CL.tgt=-1;CL.sel=-1;toast('Attack stopped: only 1 army left')}
   saveC();renderC()}
 function moveIn(n){const {from,to}=CL.pend;n=Math.max(1,Math.min(n,CL.terr[from].a-1));CL.terr[from].a-=n;CL.terr[to].a+=n;CL.pend=null;CL.sel=CL.terr[to].a>=2?to:-1;CL.tgt=-1;sfx('deal');saveC();renderC();checkOverC()}
@@ -712,7 +745,7 @@ async function aiTurn(){if(CL.busy)return;CL.busy=true;const p=CL.cur,T=CL.terr,
   let caps=0;const capMax=big?6+CL.turnNo:3+Math.floor(CL.turnNo/2);for(let n=0;n<40&&!CL.over&&caps<capMax;n++){let pr=null,ps=-1e9;
     for(const t of ownedC(p)){if(t.a<3)continue;for(const a of t.adj){const e=T[a];if(e.owner===p)continue;if(t.a<e.a+3&&!(e.a===1&&t.a>=3))continue;const s=(t.a-e.a)+want(e)*2;if(s>ps){ps=s;pr=[t,e]}}}
     if(!pr)break;const [s,e]=pr;CL.sel=s.id;CL.tgt=e.id;renderMapC();await wait(sp);if(CL!==me)return;
-    const r=await fightC(s,e,true,sp*.8);if(CL!==me)return;$('fight').hidden=true;
+    const r=await fightC(s,e,true,sp*.8,big?600:900);if(CL!==me)return;$('fight').hidden=true;
     let prev=-1;if(r.won){caps++;prev=e.owner;e.owner=p;CL.captured=true;const front=s.adj.some(a=>T[a].owner!==p&&a!==e.id);const mv=front?Math.max(r.min,Math.floor((s.a-1)/2)):s.a-1;const n=Math.max(1,Math.min(mv,s.a-1));s.a-=n;e.a=n;sfx('cap')}
     CL.sel=CL.tgt=-1;renderC();if(r.won)afterCapture(p,prev);await wait(sp);if(CL!==me)return}
   // fortify: biggest interior stack to a border neighbour
