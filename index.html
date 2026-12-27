@@ -276,6 +276,7 @@ body:has(#map.big) :is(#top,#cstat){background:rgb(27 112 152/.82);border-radius
 .amt input::-moz-range-track{height:12px;border-radius:6px;background:#dfe9f3}.amt input::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:#ff5b45;border:4px solid #fff}
 .btn.go{background:#ffc92e;color:#5a3500;box-shadow:0 5px 0 #d39a12}#cpanel .btn.go{flex:1.6 1 0}
 #zoom #zCam{font-size:17px;filter:grayscale(1);opacity:.75}#zoom #zCam.on{background:#ffc92e;filter:none;opacity:1;box-shadow:0 4px 0 #d39a12}
+.ps .inc{color:#1f8f43;margin-right:7px}
 </style>
 </head>
 <body>
@@ -938,8 +939,8 @@ function amtPanel(kind,min,max,lbl,cancel){const key=kind+CL.sel+'>'+CL.tgt+(CL.
 function amtWire(el){const r=el.querySelector('#amtR');if(!r)return;const set=n=>{n=Math.max(+r.min,Math.min(+r.max,n));if(n!==AMT.n)sfx('count');AMT.n=n;r.value=n;r.style.setProperty('--p',(n-r.min)/(r.max-r.min)*100+'%');const g=$('amtGo');g.textContent='Move '+n;if(g.dataset.mv)g.dataset.mv=n;else g.dataset.fv=n};r.oninput=()=>{audio();set(+r.value)};el.querySelectorAll('[data-am]').forEach(b=>b.onclick=()=>{audio();set(AMT.n+ +b.dataset.am)});set(AMT.n)}
 // ----- player pills -----
 const PIC={t:'<svg viewBox="0 0 12 12"><path d="M6 .5l5 2.8v5.4L6 11.500 1 8.700V3.300z"/></svg>',a:'<svg viewBox="0 0 12 12"><path d="M1.500 5.500a4.500 4.300 0 0 1 9 0zM3 6.300h6a3 2.500 0 0 1-6 0zM1 12a5 3 0 0 1 10 0z"/></svg>',c:'<svg viewBox="0 0 12 12"><rect x="2" y=".5" width="8" height="11" rx="1.600"/></svg>'};
-const plStat=(o,a,c)=>`<span class="ps">${PIC.t}<b>${o}</b>${PIC.a}<b>${a}</b>${c?PIC.c+'<b>'+c+'</b>':''}</span>`;
-$('cbar').addEventListener('click',e=>{const el=e.target.closest('.pl');if(!el||!CL)return;const i=[...$('cbar').children].indexOf(el),o=ownedC(i),c=CL.players[i].cards.length,s=(n,w,p)=>n+' '+(n===1?w:p);toast(PNAME[i]+': '+s(o.length,'territory','territories')+', '+s(o.reduce((q,t)=>q+t.a,0),'army','armies')+', '+s(c,'card','cards'))});
+const plStat=(o,a,c)=>`<span class="ps"><b class="inc">+${o}</b>${PIC.a}<b>${a}</b>${c?PIC.c+'<b>'+c+'</b>':''}</span>`;
+$('cbar').addEventListener('click',e=>{const el=e.target.closest('.pl');if(!el||!CL)return;const i=[...$('cbar').children].indexOf(el),o=ownedC(i),c=CL.players[i].cards.length,s=(n,w,p)=>n+' '+(n===1?w:p);toast(PNAME[i]+': +'+(CL.players[i].alive?incomeC(i):0)+' armies next turn, '+s(o.length,'territory','territories')+', '+s(o.reduce((q,t)=>q+t.a,0),'army','armies')+', '+s(c,'card','cards'))});
 // ----- sound -----
 let OUT=null,NB=null,lastB=0;
 function outA(){if(OUT&&OUT.context===AC)return OUT;const c=AC.createDynamicsCompressor();c.threshold.value=-16;c.ratio.value=9;c.release.value=.16;const g=AC.createGain();g.gain.value=.9;c.connect(g).connect(AC.destination);OUT=c;const b=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate),a=b.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1;NB=b;return OUT}
@@ -1092,7 +1093,7 @@ function resumeC(){if(CL&&!CL.over&&!CL.players[CL.cur].human){CL.busy=false;aiT
 // ----- render -----
 function renderC(){const T=CL.terr,cur=CL.cur,hum=CL.players[cur].human;
   $('stage').innerHTML=TUT?tHead():`Classic conquest<small>${MAPS[CL.kind||'small'].n} · turn ${CL.turnNo} · ${hum?'your turn':PNAME[cur]+' is playing'}</small>`;
-  $('cbar').innerHTML=CL.players.map((p,i)=>{const o=ownedC(i);return`<div class="pl${i===cur?' cur':''}${p.alive?'':' dead'}"><i style="background:${PCOL[i]}"></i><span class="pn">${PNAME[i]}</span>${plStat(o.length,o.reduce((s,t)=>s+t.a,0),p.cards.length)}</div>`}).join('');
+  $('cbar').innerHTML=CL.players.map((p,i)=>{const o=ownedC(i);return`<div class="pl${i===cur?' cur':''}${p.alive?'':' dead'}"><i style="background:${PCOL[i]}"></i><span class="pn">${PNAME[i]}</span>${plStat(p.alive?incomeC(i):0,o.reduce((s,t)=>s+t.a,0),p.cards.length)}</div>`}).join('');
   let st='';const sn=CL.sel>=0?tName(T[CL.sel]):'',tn=CL.tgt>=0?tName(T[CL.tgt]):'';
   if(CL.over)st=CL.winner===0?'You conquered the map!':CL.winner>=0?PNAME[CL.winner]+' won':'You were knocked out';
   else if(!hum)st=PNAME[cur]+' is moving…';
