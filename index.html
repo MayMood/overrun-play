@@ -267,6 +267,15 @@ body:has(#map.big) :is(#top,#cstat){background:rgb(27 112 152/.82);border-radius
 /* title art */
 #card h1.lg{font-size:0;-webkit-text-stroke:0;transform:none;margin:0 -4px 8px;text-shadow:none}.logo{display:block;width:100%;height:auto;filter:drop-shadow(0 5px 0 rgb(28 26 43/.25))}
 .lgd{animation:lgd 2.6s infinite;transform-origin:0 0}.lgd.b{animation-delay:.35s}@keyframes lgd{0%,62%,100%{transform:none}70%{transform:translateY(-9px) rotate(-22deg)}80%{transform:rotate(14deg)}88%{transform:translateY(-3px) rotate(-6deg)}}
+
+/* pills, amount slider, camera button */
+.pl{display:grid;grid-template-columns:auto 1fr;gap:0 5px;cursor:pointer;padding:3px 8px}.pl .pn{font-size:12px;overflow:hidden;text-overflow:ellipsis}.ps{grid-column:1/-1;display:flex;align-items:center;gap:2px}.ps svg{width:11px;height:11px;flex:none;fill:#7c93ad}.ps b{font-size:15px;margin-right:5px}.ps b:last-child{margin-right:0}
+.amt{flex-basis:100%;display:flex;align-items:center;gap:10px;background:#fff;border-radius:16px;padding:5px 8px;box-shadow:0 4px 0 #bcd0e2}#cpanel .amt .btn{flex:none;width:46px;min-width:46px;height:38px;font-size:24px;background:#e4eef7;box-shadow:0 3px 0 #bcd0e2}
+.amt input{flex:1;appearance:none;-webkit-appearance:none;height:38px;margin:0;background:none;touch-action:none}
+.amt input::-webkit-slider-runnable-track{height:12px;border-radius:6px;background:linear-gradient(90deg,#ff8a2b var(--p,50%),#dfe9f3 var(--p,50%))}.amt input::-webkit-slider-thumb{-webkit-appearance:none;width:32px;height:32px;margin-top:-10px;border-radius:50%;background:#ff5b45;border:4px solid #fff;box-shadow:0 3px 6px rgb(20 50 80/.45)}
+.amt input::-moz-range-track{height:12px;border-radius:6px;background:#dfe9f3}.amt input::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:#ff5b45;border:4px solid #fff}
+.btn.go{background:#ffc92e;color:#5a3500;box-shadow:0 5px 0 #d39a12}#cpanel .btn.go{flex:1.6 1 0}
+#zoom #zCam{font-size:17px;filter:grayscale(1);opacity:.75}#zoom #zCam.on{background:#ffc92e;filter:none;opacity:1;box-shadow:0 4px 0 #d39a12}
 </style>
 </head>
 <body>
@@ -283,7 +292,7 @@ body:has(#map.big) :is(#top,#cstat){background:rgb(27 112 152/.82);border-radius
   <div id="cbar" hidden></div>
   <div id="cstat" hidden></div>
   <div id="calc"><span id="chain"></span><span class="p" id="cp">0</span><span>×</span><span class="h" id="ch">1</span><span style="min-width:60px"></span></div>
-  <div id="mapWrap"><svg id="map" viewBox="-2 -2 134 144"></svg><div id="zoom" hidden><button class="ib" id="zIn" aria-label="Zoom in">+</button><button class="ib" id="zOut" aria-label="Zoom out">−</button><button class="ib" id="zFit" aria-label="Whole map">⤢</button></div><div id="fight" hidden></div></div>
+  <div id="mapWrap"><svg id="map" viewBox="-2 -2 134 144"></svg><div id="zoom" hidden><button class="ib" id="zCam" aria-label="Follow rivals">🎥</button><button class="ib" id="zIn" aria-label="Zoom in">+</button><button class="ib" id="zOut" aria-label="Zoom out">−</button><button class="ib" id="zFit" aria-label="Whole map">⤢</button></div><div id="fight" hidden></div></div>
   <div id="regions"></div>
   <div id="cpanel" hidden></div>
   <div id="gens"></div>
@@ -907,6 +916,30 @@ $('regions').addEventListener('click',e=>{if(e.target.closest('[data-rg]')){audi
 // pressing any game button goes back to the armies first
 document.addEventListener('click',e=>{if(RV.on&&!TUT&&e.target.closest('#cpanel button,#cacts button'))regToggle()},true);
 addEventListener('resize',()=>regScale());
+// ----- camera: on the big maps, follow rivals' battles, then go back to where the player was looking -----
+const CAM={on:true,home:null,to:null,run:false,held:false};try{CAM.on=localStorage.getItem('ov_cam')!=='0'}catch(e){}
+const camBig=()=>MODE==='classic'&&CL&&CL.map.kind!=='small'&&VB&&FULL&&VB.id===CL.mapId;
+function camGo(x,y,w,h){CAM.to={x,y,w,h,id:CL.mapId};if(CALM){Object.assign(VB,{x,y,w,h});CAM.to=null;setVB();return}if(CAM.run)return;CAM.run=true;let l=performance.now();const f=t=>{const g=CAM.to;if(!g||!camBig()||VB.id!==g.id){CAM.run=false;CAM.to=null;return}const k=1-Math.exp(-Math.min(.05,(t-l)/1000)*9);l=t;let d=0;for(const a of ['x','y','w','h']){VB[a]+=(g[a]-VB[a])*k;d+=Math.abs(g[a]-VB[a])}if(d<g.w*.004){VB.x=g.x;VB.y=g.y;VB.w=g.w;VB.h=g.h;CAM.to=null}setVB();if(CAM.to)requestAnimationFrame(f);else CAM.run=false};requestAnimationFrame(f)}
+// bring a battle into view; resolves once it is there (at once when it already is)
+async function camSee(a,b){if(!CAM.on||CAM.held||RV.on||!camBig())return;const r=svg.getBoundingClientRect();if(!r.width)return;if(!CAM.home)CAM.home={x:VB.x,y:VB.y,w:VB.w,h:VB.h,id:CL.mapId};
+  const mega=CL.map.kind==='mega',top=Math.min(FULL.w,mega?215:430),w=Math.min(VB.w,top),h=w*r.height/r.width;let cx=(a.bx+b.bx)/2,cy=(a.by+b.by)/2;if(Math.abs(a.bx-b.bx)>FULL.w*.5){cx=b.bx;cy=b.by}
+  const v=CAM.to||VB,far=Math.max(Math.abs(cx-v.x-v.w/2)/v.w,Math.abs(cy-v.y-v.h/2)/v.h);if(far<.27&&v.w<=top*1.05)return;camGo(cx-w/2,cy-h/2,w,h);await wait(CALM?60:320)}
+function camHome(){const h=CAM.home;CAM.home=null;const held=CAM.held;CAM.held=false;if(h&&!held&&camBig()&&h.id===CL.mapId)camGo(h.x,h.y,h.w,h.h)}
+function camReset(){CAM.home=CAM.to=null;CAM.held=false}
+const camHold=()=>{if(CAM.home){CAM.held=true;CAM.to=null}};// the player takes over: stop following until their next turn
+svg.addEventListener('pointerdown',camHold,true);['zIn','zOut','zFit'].forEach(i=>$(i).addEventListener('click',camHold,true));
+const camBtn=()=>{const b=$('zCam');b.classList.toggle('on',CAM.on);b.setAttribute('aria-pressed',CAM.on)};
+$('zCam').onclick=()=>{audio();CAM.on=!CAM.on;if(CAM.on)CAM.held=false;else CAM.to=null;try{localStorage.setItem('ov_cam',CAM.on?'1':'0')}catch(e){}camBtn();sfx('tick');toast(CAM.on?"Camera follows rivals' battles":'Camera stays where you leave it')};camBtn();
+// ----- choose any number of armies -----
+let AMT=null;
+function amtPanel(kind,min,max,lbl,cancel){const key=kind+CL.sel+'>'+CL.tgt+(CL.pend?CL.pend.from+'>'+CL.pend.to:'')+max;if(!AMT||AMT.key!==key)AMT={key,n:Math.max(min,Math.ceil(max/2))};
+  const q=kind==='mv'?'data-mv':'data-fv';return`<span class="lbl">${lbl}</span><div class="amt"><button class="btn" data-am="-1" aria-label="One less">−</button><input type="range" id="amtR" min="${min}" max="${max}" value="${AMT.n}" aria-label="Armies to move"><button class="btn" data-am="1" aria-label="One more">+</button></div>`+
+  `<button class="btn" ${q}="${min}">${min}</button><button class="btn go" id="amtGo" ${q}="${AMT.n}">Move ${AMT.n}</button><button class="btn main" ${q}="${max}">All ${max}</button>${cancel?'<button class="btn" id="pX">Cancel</button>':''}`}
+function amtWire(el){const r=el.querySelector('#amtR');if(!r)return;const set=n=>{n=Math.max(+r.min,Math.min(+r.max,n));if(n!==AMT.n)sfx('count');AMT.n=n;r.value=n;r.style.setProperty('--p',(n-r.min)/(r.max-r.min)*100+'%');const g=$('amtGo');g.textContent='Move '+n;if(g.dataset.mv)g.dataset.mv=n;else g.dataset.fv=n};r.oninput=()=>{audio();set(+r.value)};el.querySelectorAll('[data-am]').forEach(b=>b.onclick=()=>{audio();set(AMT.n+ +b.dataset.am)});set(AMT.n)}
+// ----- player pills -----
+const PIC={t:'<svg viewBox="0 0 12 12"><path d="M6 .5l5 2.8v5.4L6 11.500 1 8.700V3.300z"/></svg>',a:'<svg viewBox="0 0 12 12"><path d="M1.500 5.500a4.500 4.300 0 0 1 9 0zM3 6.300h6a3 2.500 0 0 1-6 0zM1 12a5 3 0 0 1 10 0z"/></svg>',c:'<svg viewBox="0 0 12 12"><rect x="2" y=".5" width="8" height="11" rx="1.600"/></svg>'};
+const plStat=(o,a,c)=>`<span class="ps">${PIC.t}<b>${o}</b>${PIC.a}<b>${a}</b>${c?PIC.c+'<b>'+c+'</b>':''}</span>`;
+$('cbar').addEventListener('click',e=>{const el=e.target.closest('.pl');if(!el||!CL)return;const i=[...$('cbar').children].indexOf(el),o=ownedC(i),c=CL.players[i].cards.length,s=(n,w,p)=>n+' '+(n===1?w:p);toast(PNAME[i]+': '+s(o.length,'territory','territories')+', '+s(o.reduce((q,t)=>q+t.a,0),'army','armies')+', '+s(c,'card','cards'))});
 // ----- sound -----
 let OUT=null,NB=null,lastB=0;
 function outA(){if(OUT&&OUT.context===AC)return OUT;const c=AC.createDynamicsCompressor();c.threshold.value=-16;c.ratio.value=9;c.release.value=.16;const g=AC.createGain();g.gain.value=.9;c.connect(g).connect(AC.destination);OUT=c;const b=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate),a=b.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1;NB=b;return OUT}
@@ -943,7 +976,7 @@ const SEQS=[['4, 6, 8, 10, 12, 15, 20…',i=>i<6?[4,6,8,10,12,15][i]:15+5*(i-5)]
 let SETUP={start:2,haz:0,seq:0,riv:2};try{Object.assign(SETUP,JSON.parse(localStorage.getItem('ov_setup')||'{}'))}catch(e){}let MAPPICK='world';try{MAPPICK=localStorage.getItem('ov_map2')||'world'}catch(e){}
 const WORLD={"c":66,"r":33,"o":".........1..1.111.2222222222......................K.......................111111111...2222222..............J....KKKKKLLLL..L.........00000.11111.111.11..2222222......?????...JKKKKKKKKLLLLLLLMMMM.M..0000001111111111.11..222..===....?????CCCJJJKKKKKKKLLLLLLLMMMMMM...0000011111111...55...22........?????CCCCJJJJKKKKKKLLLLLLLMMMMMM...0....11133334...55...........>.??.?CCCCCJJJJKKKKKKLLLLLL...M............333333444.5555........>>>>AAACCCCCJJJJJKKKNNNNLLLLL..M............3333344445555..........>>AAAACCCCCJQQQQNNNNNNNNLLLL................666334444555...........@@AABBBCCCQQQQQQNNNNNNNLLL.................6666477775...........@@@@BBBBBBCCQQQQQQNNNNNNLL....................666677777...........@@@..BBSSSSSSQQQQQNNNNOOOL.PP.................66677777.............DDD....RSSSSSQQQTNOOOOO..PP...................6888777............DDDDDEEEERRSSSSTTTTOOOOOO......................888...............DDDDDDEEE.RR.SSTTTTTUOOOO.........................8...............DDDDDDEEEERRRR..TTTTUUUOO.........................8...............DDDDDEEEERRRR...TTT.UUU...........................................DDDDDDEEEERRR....T...UUU..........................................DDDDGGGEFFFF.....T....U................................9999........DDDGGGGGFFFF.....T...................................99999............GGGGFFF...........VV.............................99999;;..........GGGGFF...........VVVVV...........................:::9;;;;.........GGGGF............VVVVWWWWW........................:::;;;;;.........GGGGH............VVVV..WW........................:::;;;;.........GGGGHH................W.W..........................::;;;;.........HHHHHH.I.............XXWWW.........................::;;;;.........HHHHH.I............XXXXYYY.........................<<<;;...........HHHH.I............XXXXYYYY........................<<<<............HHH...............XXXXYYYY........................<<<<.............HH...............XXXXYYYY.......................<<<<...............................X...YYY.........................<<......................................Y........................<<................................................................<<...............................................","n":["Alaska","Yukon","Greenland","Prairies","Ontario","Quebec","Pacific States","Atlantic States","Mexico","Gran Colombia","Andes","Brazil","Pampas","Iceland","Britain","Scandinavia","Iberia & Gaul","Central Europe","Balkans","Russia","Maghreb","Egypt","Horn of Africa","Congo","Southern Africa","Madagascar","Ural","Siberia","Yakutia","Kamchatka","Mongolia","China","Japan","Turan","Arabia","Persia","India","Indochina","Indonesia","New Guinea","West Australia","East Australia"],"g":[0,0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,2,2,2,3,3,3,3,3,3,4,4,4,4,4,4,4,4,4,4,4,4,5,5,5,5],"R":[["North America",5],["South America",2],["Europe",5],["Africa",3],["Asia",7],["Oceania",2]],"l":[[0,29],[2,5],[1,2],[13,14],[13,15],[11,20],[18,21],[24,25],[22,25],[29,32],[31,32],[37,38],[38,40],[8,9],[18,20]]};
 const MAPS={small:{n:'Small hex',d:'16 territories, quick'},world:{n:'World',d:'42 territories, 6 continents'},mega:{n:'Mega hex',d:'big realms, narrow passes'}};
-function setMode(m){regReset();if(m)MODE=m;const cl=MODE==='classic';['bar','calc','gens','hand','acts','money'].forEach(i=>$(i).hidden=cl);['cbar','cstat','cpanel','cacts'].forEach(i=>$(i).hidden=!cl);if(!cl)$('zoom').hidden=true;if(!TUT)try{localStorage.setItem('ov_mode',MODE)}catch(e){}}
+function setMode(m){regReset();camReset();if(m)MODE=m;const cl=MODE==='classic';['bar','calc','gens','hand','acts','money'].forEach(i=>$(i).hidden=cl);['cbar','cstat','cpanel','cacts'].forEach(i=>$(i).hidden=!cl);if(!cl)$('zoom').hidden=true;if(!TUT)try{localStorage.setItem('ov_mode',MODE)}catch(e){}}
 function nbM(c,r,C,Rw){const o=r%2?[[1,0],[-1,0],[0,-1],[1,-1],[0,1],[1,1]]:[[1,0],[-1,0],[-1,-1],[0,-1],[-1,1],[0,1]];return o.map(([dc,dr])=>[c+dc,r+dr]).filter(([a,b])=>a>=0&&b>=0&&a<C&&b<Rw)}
 // build territories from a cell->territory array
 function buildTerr(own,C,Rw,nT,reg,links,names){const T=[...Array(nT)].map((_,i)=>({id:i,reg:reg[i],adj:new Set(),cells:[],owner:NEU,a:1,name:names?names[i]:''}));
@@ -1053,13 +1086,13 @@ function tradeC(p){const pl=CL.players[p],st=findSet(pl.cards);if(!st)return 0;c
 function nextAlive(p){for(let k=1;k<=CL.n;k++){const q=(p+k)%CL.n;if(CL.players[q].alive)return q}return p}
 function startTurnC(){if(CL.over)return;const p=CL.cur;CL.phase='reinforce';CL.reinf=incomeC(p);CL.captured=false;CL.sel=-1;CL.tgt=-1;CL.pend=null;CL.fortified=false;CL.lastMove=null;CL.arr={};CL.moves=[];CL.plan=null;
   const pl=CL.players[p];
-  if(pl.human){while(pl.cards.length>=5)CL.reinf+=tradeC(p);saveC();renderC();toast('Your turn: place '+CL.reinf+' armies');sfx('deal')}
+  if(pl.human){camHome();while(pl.cards.length>=5)CL.reinf+=tradeC(p);saveC();renderC();toast('Your turn: place '+CL.reinf+' armies');sfx('deal')}
   else{saveC();renderC();aiTurn()}}
 function resumeC(){if(CL&&!CL.over&&!CL.players[CL.cur].human){CL.busy=false;aiTurn()}}
 // ----- render -----
 function renderC(){const T=CL.terr,cur=CL.cur,hum=CL.players[cur].human;
   $('stage').innerHTML=TUT?tHead():`Classic conquest<small>${MAPS[CL.kind||'small'].n} · turn ${CL.turnNo} · ${hum?'your turn':PNAME[cur]+' is playing'}</small>`;
-  $('cbar').innerHTML=CL.players.map((p,i)=>{const o=ownedC(i);return`<div class="pl${i===cur?' cur':''}${p.alive?'':' dead'}"><i style="background:${PCOL[i]}"></i>${PNAME[i]} <b>${o.length}</b> · ${o.reduce((s,t)=>s+t.a,0)}${p.cards.length?' · 🂠'+p.cards.length:''}</div>`}).join('');
+  $('cbar').innerHTML=CL.players.map((p,i)=>{const o=ownedC(i);return`<div class="pl${i===cur?' cur':''}${p.alive?'':' dead'}"><i style="background:${PCOL[i]}"></i><span class="pn">${PNAME[i]}</span>${plStat(o.length,o.reduce((s,t)=>s+t.a,0),p.cards.length)}</div>`}).join('');
   let st='';const sn=CL.sel>=0?tName(T[CL.sel]):'',tn=CL.tgt>=0?tName(T[CL.tgt]):'';
   if(CL.over)st=CL.winner===0?'You conquered the map!':CL.winner>=0?PNAME[CL.winner]+' won':'You were knocked out';
   else if(!hum)st=PNAME[cur]+' is moving…';
@@ -1132,15 +1165,15 @@ function renderMapC(){if(svg.dataset.map!==CL.mapId)buildMapC();const T=CL.terr,
  $('zFit').onclick=()=>fitView();}
 function renderPanelC(){const el=$('cpanel');const hum=CL.players[CL.cur].human;let h='';
   if(hum&&!CL.busy&&CL.pend){const {from,to,min}=CL.pend,max=CL.terr[from].a-1;const half=Math.max(min,Math.ceil(max/2));
-    h=`<span class="lbl">Move in how many? (1 to ${max})</span><button class="btn" data-mv="${min}">${min}</button>${half>min&&half<max?`<button class="btn" data-mv="${half}">${half}</button>`:''}${max>min?`<button class="btn main" data-mv="${max}">All ${max}</button>`:''}`}
+    h=!TUT&&max-min>1?amtPanel('mv',min,max,'Move in how many? ('+min+' to '+max+')',false):`<span class="lbl">Move in how many? (1 to ${max})</span><button class="btn" data-mv="${min}">${min}</button>${half>min&&half<max?`<button class="btn" data-mv="${half}">${half}</button>`:''}${max>min?`<button class="btn main" data-mv="${max}">All ${max}</button>`:''}`}
   else if(hum&&!CL.busy&&CL.phase==='attack'&&CL.plan){const P=CL.plan,src=CL.terr[P.from],max=src.a-1;P.force=Math.max(1,Math.min(P.force,max));
     h=`<span class="lbl">Route: ${P.route.length} target${P.route.length===1?'':'s'} · send ${P.force} of ${max} · leave ${P.keep} in each capture</span><button class="btn" id="pfM">−</button><button class="btn" id="pfA">${P.force===max?'All':'All '+max}</button><button class="btn" id="pfP">+</button><button class="btn" id="pfK">Leave ${P.keep}</button><button class="btn main" id="pGo"${P.route.length?'':' disabled'}>Go</button><button class="btn" id="pX">Cancel</button>`}
   else if(hum&&!CL.busy&&CL.phase==='attack'&&CL.sel>=0&&CL.tgt<0&&!CL.pend&&CL.terr[CL.sel].a>=2){h=`<span class="lbl">Tap an enemy next to it, or plan a route through several</span><button class="btn main" id="pPlan">Plan a route</button>`}
   else if(hum&&!CL.busy&&CL.phase==='attack'&&CL.tgt>=0){const a=CL.terr[CL.sel],d=CL.terr[CL.tgt];
     h=`<span class="lbl">${a.a} attack ${d.a}</span><button class="btn" id="pRoll">Roll</button><button class="btn main" id="pBlitz">Blitz</button><button class="btn" id="pX">Cancel</button>`}
   else if(hum&&!CL.busy&&CL.phase==='fortify'&&CL.tgt>=0){const max=fMax(CL.sel),half=Math.ceil(max/2),isStep=CL.terr[CL.sel].adj.includes(CL.tgt);
-    h=`<span class="lbl">${isStep?'Step':'Long move'}: move up to ${max}</span>${max>1?'<button class="btn" data-fv="1">1</button>':''}${half>1&&half<max?`<button class="btn" data-fv="${half}">${half}</button>`:''}<button class="btn main" data-fv="${max}">${max>1?'All '+max:'Move 1'}</button><button class="btn" id="pX">Cancel</button>`}
-  el.innerHTML=h;
+    h=!TUT&&max>2?amtPanel('fv',1,max,(isStep?'Step':'Long move')+': move how many? (1 to '+max+')',true):`<span class="lbl">${isStep?'Step':'Long move'}: move up to ${max}</span>${max>1?'<button class="btn" data-fv="1">1</button>':''}${half>1&&half<max?`<button class="btn" data-fv="${half}">${half}</button>`:''}<button class="btn main" data-fv="${max}">${max>1?'All '+max:'Move 1'}</button><button class="btn" id="pX">Cancel</button>`}
+  el.innerHTML=h;amtWire(el);
   el.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>moveIn(+b.dataset.mv));
   el.querySelectorAll('[data-fv]').forEach(b=>b.onclick=()=>{audio();const n=+b.dataset.fv;TOY.march(CL.sel,CL.tgt,PIECE[0],Math.min(6,n),420);JU.mw=420;const st=fMove(CL.sel,CL.tgt,n);sfx('deal');CL.sel=CL.tgt=-1;toast((st?'Stepped ':'Long move: ')+n+(n>1?' armies':' army'));saveC();renderC();JU.mw=0});
   if($('pRoll'))$('pRoll').onclick=()=>humanFight(false);if($('pBlitz'))$('pBlitz').onclick=()=>humanFight(true);
@@ -1225,7 +1258,7 @@ async function aiTurn(){if(CL.busy)return;CL.busy=true;
   if(best){const k=Math.ceil(CL.reinf*.7);best.a+=k;CL.reinf-=k}autoPlace(p,CL.reinf);CL.reinf=0;CL.phase='attack';renderC();await wait(sp*2);if(CL!==me)return;
   let caps=0;const capMax=big?6+CL.turnNo:3+Math.floor(CL.turnNo/2);for(let n=0;n<40&&!CL.over&&caps<capMax;n++){let pr=null,ps=-1e9;
     for(const t of ownedC(p)){if(t.a<3)continue;for(const a of t.adj){const e=T[a];if(e.owner===p)continue;if(t.a<e.a+3&&!(e.a===1&&t.a>=3))continue;const s=(t.a-e.a)+want(e)*2;if(s>ps){ps=s;pr=[t,e]}}}
-    if(!pr)break;const [s,e]=pr;CL.sel=s.id;CL.tgt=e.id;const d0=e.a;renderMapC();await wait(sp);if(CL!==me)return;
+    if(!pr)break;const [s,e]=pr;CL.sel=s.id;CL.tgt=e.id;const d0=e.a;renderMapC();await camSee(s,e);if(CL!==me)return;await wait(sp);if(CL!==me)return;
     const r=await fightC(s,e,true,sp*.8,big?600:900);if(CL!==me)return;$('fight').hidden=true;
     let prev=-1;if(r.won){caps++;prev=e.owner;JU.take(s.id,e.id,PIECE[p],PIECE[prev],d0,true,big?1:3);JU.mw=big?0:300;if(prev===0)JU.pop(e.id,'Lost!','#ff6b4f');e.owner=p;regionC(e,p);CL.captured=true;const front=s.adj.some(a=>T[a].owner!==p&&a!==e.id);const mv=front?Math.max(r.min,Math.floor((s.a-1)/2)):s.a-1;const n=Math.max(1,Math.min(mv,s.a-1));s.a-=n;e.a=n;sfx('cap')}
     CL.sel=CL.tgt=-1;renderC();JU.mw=0;if(r.won)afterCapture(p,prev);await wait(sp);if(CL!==me)return}
