@@ -97,6 +97,11 @@ button{font:inherit;color:inherit;cursor:pointer}
 .item button{margin-top:auto;height:42px;border-radius:9px;border:none;background:var(--me);color:#fff;font-weight:800;font-size:18px}
 .item button:disabled{background:#2b525b;color:var(--ink);opacity:.7}
 .item.sold{opacity:.45}
+.pickm{border:none;font:inherit;color:inherit;text-align:left;font-size:15px;line-height:1.15;cursor:pointer}.pickm>*{pointer-events:none}.pickm .pt{display:flex;justify-content:space-between;align-items:baseline}.pickm .pt:nth-last-child(2){margin-top:auto}
+.mini-map{width:100%;height:auto;display:block}.mini-map line{stroke:var(--dark);stroke-linecap:round}
+#map .br,.mini-map .br{stroke:#7a4a28;stroke-width:6.4;stroke-linecap:butt;pointer-events:none}#map .br.pl,.mini-map .br.pl{stroke:#ffdca0;stroke-width:4.4;stroke-dasharray:2 .9}
+.pickm.hard .tag{background:var(--me);color:#fff;opacity:1}.pickm .tag{align-self:flex-start;border-radius:7px;padding:1px 8px;margin-left:-2px}
+.mini-map text{font:800 11px 'Barlow Condensed',sans-serif;text-anchor:middle;dominant-baseline:central;fill:var(--dark)}
 .rules li{margin:5px 0}
 .mini{font-size:15px;opacity:.75}
 #toast{position:fixed;left:50%;top:calc(var(--sat) + 70px);transform:translateX(-50%);background:var(--sand);color:var(--dark);font-weight:700;padding:7px 14px;border-radius:10px;z-index:30;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
@@ -363,9 +368,56 @@ function genMap(nT,nR){
   T.forEach(t=>t.reg=reg[t.id]);
   return{own,T}
 }
+// ---------- run map types ----------
+// simulated runs: every type scores within about 10% of open country, so all share the same targets
+const KINDS={
+ open:{n:'Open country',d:'Four regions, no obstacles'},
+ isles:{n:'Islands',d:'Attack over the bridges. Every coast counts as map edge'},
+ bad:{n:'Badlands',d:'Rocks block the way and shrink the regions'},
+ heart:{n:'Heartland',d:'Well-guarded middle region pays double'},
+};
+const HARD=1.5,HARD_PAY=3,HEART=4;
+const rName=r=>G.kind==='heart'&&r===HEART?'Heartland':REG_NAME[r];
+const inOne=cs=>{const K=new Set(cs.map(([c,r])=>HID(c,r)));if(!K.size)return false;const q=[cs[0]];K.delete(HID(...cs[0]));while(q.length)for(const [a,b] of nbrs(...q.pop()))if(K.delete(HID(a,b)))q.push([a,b]);return!K.size};
+// split a patch of land into k territories of similar size, 2 hexes or more each
+function carve(cs,k){for(let tr=0;tr<40;tr++){const own={},s=shuffle(cs.slice()).slice(0,k),sz=s.map(()=>1);s.forEach((c,i)=>own[HID(...c)]=i);let left=cs.length-k;
+    while(left>0){let grew=false;for(const t of sz.map((_,i)=>i).sort((x,y)=>sz[x]-sz[y]||R()-.5)){const fr=cs.filter(c=>own[HID(...c)]===undefined&&nbrs(...c).some(([a,b])=>own[HID(a,b)]===t));if(fr.length){own[HID(...pick(fr))]=t;sz[t]++;left--;grew=true;break}}if(!grew)break}
+    if(!left&&Math.min(...sz)>=2&&Math.max(...sz)<=Math.min(...sz)+3)return own}return null}
+// patches: one list of hexes per region, n: territories in each
+function fromPatches(ps,n){const own=Array(COLS*ROWS).fill(-1),reg=[];for(let r=0;r<ps.length;r++){const o=carve(ps[r],n[r]);if(!o)return null;for(const h in o)own[h]=reg.length+o[h];for(let i=0;i<n[r];i++)reg.push(r)}return{own,reg}}
+function split(n,k,min){const a=Array(k).fill(min);for(let i=n-k*min;i>0;i--){const m=Math.min(...a);a[pick(a.map((v,j)=>j).filter(j=>a[j]===m))]++}return a}
+function genIsles(nT){const cells=[];for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)cells.push([c,r]);
+  for(let tr=0;tr<400;tr++){const s=[[1,1.5],[5,1.5],[1,6.5],[5,6.5]].map(([c,r])=>hc(c+R()*1.6-.8,r+R()*2.4-1.2));
+    const isl=cells.map(([c,r])=>{const p=hc(c,r);let b=0,bd=1e9;s.forEach((q,i)=>{const d=Math.hypot(p.x-q.x,p.y-q.y)+R()*5;if(d<bd){bd=d;b=i}});return b});
+    // the channel is one hex wide: a hex touching an island with a lower number turns into sea
+    const land=isl.slice();cells.forEach(([c,r])=>{if(nbrs(c,r).some(([a,b])=>land[HID(a,b)]>=0&&land[HID(a,b)]<land[HID(c,r)]))land[HID(c,r)]=-1});
+    for(let k=0;k<4;k++){const coast=cells.filter(([c,r])=>land[HID(c,r)]>=0&&(c===0||r===0||c===COLS-1||r===ROWS-1));const c=pick(coast),v=land[HID(...c)];land[HID(...c)]=-1;if(!inOne(cells.filter(x=>land[HID(...x)]===v)))land[HID(...c)]=v}
+    const ps=[0,1,2,3].map(i=>cells.filter(x=>land[HID(...x)]===i));if(ps.some(p=>p.length<7||!inOne(p)))continue;
+    const m=fromPatches(ps,split(nT,4,3));if(!m)continue;
+    // one crossing for each pair of islands that face each other
+    const links=[];for(let i=0;i<4;i++)for(let j=i+1;j<4;j++){const c=[];for(const a of ps[i])for(const b of ps[j]){const p=hc(...a),q=hc(...b),d=Math.hypot(p.x-q.x,p.y-q.y);if(d<37)c.push([d+R()*4,a,b,p,q])}
+      if(!c.length)continue;const [,a,b,p,q]=c.sort((x,y)=>x[0]-y[0])[0],k=.24;links.push([m.own[HID(...a)],m.own[HID(...b)],p.x+(q.x-p.x)*k,p.y+(q.y-p.y)*k,q.x-(q.x-p.x)*k,q.y-(q.y-p.y)*k])}
+    if([0,1,2,3].some(i=>links.filter(l=>m.reg[l[0]]===i||m.reg[l[1]]===i).length<2))continue;
+    return{...m,links}}return null}
+function genHeart(nT){const cells=[];for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)cells.push([c,r]);const o=hc(3,4);
+  for(let tr=0;tr<400;tr++){const a0=R()*6.28,near=cells.map(c=>{const p=hc(...c);return[Math.hypot(p.x-o.x,(p.y-o.y)*.86)+R()*9,c]}).sort((x,y)=>x[0]-y[0]);
+    const mid=near.slice(0,23).map(x=>x[1]),rest=near.slice(23).map(x=>x[1]);const ps=[[],[],[],mid];
+    rest.forEach(c=>{const p=hc(...c);ps[Math.floor(((Math.atan2(p.y-o.y,p.x-o.x)-a0)/6.2832+2)%1*3)%3].push(c)});
+    if(ps.some(p=>p.length<6||!inOne(p)))continue;const m=fromPatches(ps,[...split(nT-5,3,2),5]);if(m)return{own:m.own,reg:m.reg.map(r=>r===3?HEART:r),links:[]}}return null}
+// a map for run mode: {kind,hard,own,terr,links,target}, garrisons and capital included
+function makeMap(kind,hard){const nT=12+Math.min(3,Math.floor(S.ante/3));let own,terr,links=[];
+  const m=kind==='isles'?genIsles(nT):kind==='heart'?genHeart(nT):null;
+  if(m){own=m.own;links=m.links;terr=buildTerr(own,COLS,ROWS,m.reg.length,m.reg,links,null);terr.forEach(t=>{delete t.owner;delete t.a;delete t.name;t.edge=false});
+    own.forEach((t,i)=>{if(t<0)return;const c=i%COLS,r=i/COLS|0,nb=nbrs(c,r);if(nb.length<6||nb.some(([a,b])=>own[HID(a,b)]<0))terr[t].edge=true})}
+  else{if(kind!=='bad')kind='open';for(let k=0;k<80;k++){const g=genMap(kind==='bad'?nT+3:nT,4);own=g.own;terr=g.T.map(t=>{const u={...t};delete u.hex;return u});if(kind==='open')break;
+      blockTerr(terr,3.4/terr.length,8);if([0,1,2,3].every(r=>terr.filter(t=>t.reg===r&&!t.blocked).length>1))break}}
+  terr.forEach(t=>{t.mine=false;t.g=t.blocked?0:1+ri(2)+Math.floor(S.ante/2)+(R()<.25?1:0)+(kind==='heart'&&t.reg===HEART?1:0)});
+  const cap=pick(terr.filter(t=>t.edge&&!t.blocked&&!(kind==='heart'&&t.reg===HEART)));cap.mine=true;cap.g=0;cap.capital=true;
+  terr.forEach(t=>{if(cap.adj.includes(t.id)&&t.g>2)t.g=2});
+  return{kind,hard:!!hard,own,terr,links,target:Math.round(target(S.ante,S.round)*(hard?HARD:1)/10)*10}}
 // ---------- content ----------
 const GENS=[
- {id:'admiral',n:'Admiral',d:'Captures on the map edge: +3 Heat',$:5,cap:(t,x)=>{if(t.edge){x.heat+=3;return'+3 Heat'}}},
+ {id:'admiral',n:'Admiral',d:'Captures on the map edge or a coast: +3 Heat',$:5,cap:(t,x)=>{if(t.edge){x.heat+=3;return'+3 Heat'}}},
  {id:'blitz',n:'Blitzkrieger',d:'Third capture and later in a turn: Heat ×1.5 each',$:7,cap:(t,x)=>{if(x.chain>=3){x.mul*=1.5;return'×1.5'}}},
  {id:'siege',n:'Siege Master',d:'Capturing a garrison of 4+: +40 points',$:5,cap:(t,x,g)=>{if(g>=4){x.pts+=40;return'+40'}}},
  {id:'ambush',n:'Ambusher',d:'Capturing a garrison of 1: +2 Heat',$:4,cap:(t,x,g)=>{if(g<=1){x.heat+=2;return'+2 Heat'}}},
@@ -650,15 +702,25 @@ const gd=id=>GENS.find(g=>g.id===id);
 const has=id=>S.gens.some(g=>g.id===id);
 const sumG=k=>S.gens.reduce((s,g)=>s+(gd(g.id)[k]||0),0);
 function newRun(){S={ante:1,round:0,money:4,gens:[],orders:[],lv:{cap:1,reg:1},dice:[],nid:1,phase:'map',bosses:shuffle(BOSSES.map(b=>b.id)),best:0,total:0,shop:null};
-  for(let k=0;k<10;k++)S.dice.push({id:S.nid++,ed:''});startMap()}
-function startMap(){if(TUT){TUT.marched=true;render();return}
-  const boss=S.round===2?S.bosses[(S.ante-1)%S.bosses.length]:null;
-  const nT=12+Math.min(3,Math.floor(S.ante/3));const m=genMap(nT,4);
-  const terr=m.T.map(t=>({...t,mine:false,g:1+ri(2)+Math.floor(S.ante/2)+(R()<.25?1:0)}));
-  const edges=terr.filter(t=>t.edge);const cap=pick(edges);cap.mine=true;cap.g=0;cap.capital=true;
-  terr.forEach(t=>{if(cap.adj.includes(t.id)&&t.g>2)t.g=2});
+  for(let k=0;k<10;k++)S.dice.push({id:S.nid++,ed:''});nextMap()}
+// before every map that isn't a boss you choose between two: the harder one has a higher target and pays more
+function nextMap(){if(TUT){TUT.marched=true;render();return}
+  if(S.round===2){startMap(makeMap('open'),S.bosses[(S.ante-1)%S.bosses.length]);return}
+  const ks=shuffle(Object.keys(KINDS)).slice(0,2);S.offer=[makeMap(ks[0]),makeMap(ks[1],true)];const of=S.offer;startMap(of[0]);S.offer=of;S.phase='pick';save()}
+function pickCard(){const pay=[3,4][S.round];
+  modal(`<h2>Choose your map</h2><p class="mini">Ante ${S.ante}, ${RN[S.round].toLowerCase()}. You have $${S.money}.</p>
+  <div class="shop picks">${S.offer.map((m,k)=>`<button class="item pickm${m.hard?' hard':''}" data-p="${k}"><span class="tag">${m.hard?'Harder':'Standard'}</span>${mini(m)}<b>${KINDS[m.kind].n}</b><span>${KINDS[m.kind].d}</span><span class="pt">Target <b>${m.target.toLocaleString()}</b></span><span class="pt">Win <b>$${pay+(m.hard?HARD_PAY:0)}</b></span></button>`).join('')}</div>
+  <p class="mini">The numbers are enemy garrisons. The red territory is your capital.</p>`);
+  $('card').querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{audio();sfx('deal');const m=S.offer[+b.dataset.p];closeModal();startMap(m)})}
+function mini(m){let h='';m.own.forEach((t,i)=>{if(t<0)return;const c=i%COLS,r=i/COLS|0,p=hc(c,r),T=m.terr[t];h+=`<polygon points="${[0,1,2,3,4,5].map(k=>corner(p.x,p.y,k).map(v=>v.toFixed(1)).join(',')).join(' ')}" fill="${T.blocked?'#8a7468':T.mine?'var(--me)':REG_COL[T.reg]}"/>`;
+    nbrs(c,r).forEach(([a,b])=>{const u=m.own[HID(a,b)];if(u<0||u<=t)return;const q=hc(a,b),mx=(p.x+q.x)/2,my=(p.y+q.y)/2,dx=(q.y-p.y)/HW*HR/2,dy=(p.x-q.x)/HW*HR/2;h+=`<line x1="${(mx-dx).toFixed(1)}" y1="${(my-dy).toFixed(1)}" x2="${(mx+dx).toFixed(1)}" y2="${(my+dy).toFixed(1)}" stroke-width="${m.terr[u].reg!==T.reg?3.4:1.1}"/>`})});
+  h=h.replace(/(<polygon[^>]*>)|(<line[^>]*>)/g,'$1')+(h.match(/<line[^>]*>/g)||[]).join('');
+  m.links.forEach(l=>['br','br pl'].forEach(k=>h+=`<line class="${k}" x1="${l[2]}" y1="${l[3]}" x2="${l[4]}" y2="${l[5]}"/>`));
+  m.terr.forEach(t=>{if(!t.blocked&&!t.mine)h+=`<text x="${t.bx}" y="${t.by}">${t.g}</text>`});
+  return`<svg class="mini-map" viewBox="-2 -2 134 144" aria-hidden="true">${h}</svg>`}
+function startMap(m,boss=null){const {own,links,kind,hard}=m,terr=m.terr.map(t=>({...t}));S.offer=null;const cap=terr.find(t=>t.capital);
   if(boss==='citadel'){const far=terr.filter(t=>!t.mine).sort((a,b)=>Math.hypot(b.bx-cap.bx,b.by-cap.by)-Math.hypot(a.bx-cap.bx,a.by-cap.by))[0];far.g=12;far.citadel=true}
-  G={own:m.own,terr,boss,target:target(S.ante,S.round),score:0,turns:4+sumG('turns')-(boss==='supply'?1:0),redeploys:(boss==='supply'?0:2+sumG('redeploys')),
+  G={own,terr,links,kind,hard,boss,target:m.target,score:0,turns:4+sumG('turns')-(boss==='supply'?1:0),redeploys:(boss==='supply'?0:2+sumG('redeploys')),
     hs:6+sumG('hand')-(boss==='plague'?1:0),hand:[],turn:null};
   S.phase='map';newTurn();save();render();
   if(boss){const b=BOSSES.find(x=>x.id===boss);setTimeout(()=>toast(b.n+': '+b.d),300)}
@@ -670,30 +732,32 @@ const D=id=>S.dice.find(d=>d.id===id);
 function render(){
   if(MODE==='classic'){renderC();return}
   if(svg.dataset.map){svg.dataset.map='';svg.setAttribute('viewBox','-2 -2 134 144');svg.classList.remove('big');$('zoom').hidden=true}
-  $('stage').innerHTML=TUT?tHead():`Ante ${S.ante}/8<small>${RN[S.round]}${G.boss?' · '+BOSSES.find(b=>b.id===G.boss).n:''}</small>`;
+  $('stage').innerHTML=TUT?tHead():`Ante ${S.ante}/8<small>${RN[S.round]}${G.kind&&G.kind!=='open'?' · '+KINDS[G.kind].n:''}${G.boss?' · '+BOSSES.find(b=>b.id===G.boss).n:''}</small>`;
   $('money').textContent='$'+S.money;$('target').textContent=G.target.toLocaleString();$('score').textContent=G.score.toLocaleString();
   $('meter').firstChild.style.width=Math.min(100,G.score/G.target*100)+'%';$('turns').textContent=G.turns;
   $('redL').textContent=G.redeploys+' left';$('ordL').textContent=S.orders.length+'/2';
   updCalc();renderMap();renderRegions();renderGens();renderHand();
   $('bank').disabled=ui.busy;$('redep').disabled=ui.busy||!ui.sel.length||G.redeploys<=0;$('orders').disabled=ui.busy;
 }
-function attackable(t){if(t.mine)return false;if(ui.air)return true;return t.adj.some(a=>G.terr[a].mine)}
+function attackable(t){if(t.mine||t.blocked)return false;if(ui.air)return true;return t.adj.some(a=>G.terr[a].mine)}
+const allMine=()=>G.terr.every(t=>t.mine||t.blocked);
 function renderMap(){
   let h='';const T=G.terr;
-  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){const t=T[G.own[HID(c,r)]],p=hc(c,r);const pts=[0,1,2,3,4,5].map(k=>corner(p.x,p.y,k).map(v=>v.toFixed(2)).join(',')).join(' ');
-    const fill=t.mine?'var(--me)':REG_COL[t.reg];h+=`<polygon class="hx terr" data-t="${t.id}" points="${pts}" fill="${fill}" ${t.mine?'':'fill-opacity="'+(attackable(t)?1:.78)+'"'}/>`}
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){const t=T[G.own[HID(c,r)]],p=hc(c,r);if(!t)continue;const pts=[0,1,2,3,4,5].map(k=>corner(p.x,p.y,k).map(v=>v.toFixed(2)).join(',')).join(' ');
+    const fill=t.blocked?'#8a7468':t.mine?'var(--me)':REG_COL[t.reg];h+=`<polygon class="hx terr" data-t="${t.id}" points="${pts}" fill="${fill}" ${t.mine?'':'fill-opacity="'+(attackable(t)?1:.78)+'"'}/>`}
   // borders
-  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){const t=G.own[HID(c,r)],p=hc(c,r);
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){const t=G.own[HID(c,r)],p=hc(c,r);if(t<0)continue;
     const dirs=r%2?[[1,0,0],[1,1,1],[0,1,2],[-1,0,3],[0,-1,4],[1,-1,5]]:[[1,0,0],[0,1,1],[-1,1,2],[-1,0,3],[-1,-1,4],[0,-1,5]];
     for(const [dc,dr,k] of dirs){const a=c+dc,b=r+dr;let u=(a>=0&&b>=0&&a<COLS&&b<ROWS)?G.own[HID(a,b)]:-2;if(u===t)continue;if(u>=0&&u<t)continue;
       const [x1,y1]=corner(p.x,p.y,k),[x2,y2]=corner(p.x,p.y,(k+1)%6);const rb=u<0||T[u].reg!==T[t].reg;
       h+=`<line class="${rb?'redge':'edge'}" x1="${x1.toFixed(2)}" y1="${y1.toFixed(2)}" x2="${x2.toFixed(2)}" y2="${y2.toFixed(2)}"/>`}}
-  for(const t of T){const fog=G.boss==='fog'&&!t.mine&&!t.adj.some(a=>T[a].mine);let cls='badge'+(t.mine?' mine':'')+(attackable(t)?' can':'')+(t.citadel&&!t.mine?' boss':'')+(fog?' fog':'');
+  for(const l of G.links||[])for(const k of ['br','br pl'])h+=`<line class="${k}" x1="${l[2]}" y1="${l[3]}" x2="${l[4]}" y2="${l[5]}"/>`;
+  for(const t of T){if(t.blocked)continue;const fog=G.boss==='fog'&&!t.mine&&!t.adj.some(a=>T[a].mine);let cls='badge'+(t.mine?' mine':'')+(attackable(t)?' can':'')+(t.citadel&&!t.mine?' boss':'')+(fog?' fog':'');
     h+=`<g class="${cls}" data-b="${t.id}"><circle cx="${t.bx}" cy="${t.by}" r="${t.citadel&&!t.mine?6.5:5.2}" fill="#f3ead7"/>`+
       (t.mine?(t.capital?`<path class="cap" d="M${t.bx-3.4},${t.by+2} l1,-4 1.7,2 .7,-3 .7,3 1.7,-2 1,4z"/>`:`<text x="${t.bx}" y="${t.by}">✓</text>`):`<text x="${t.bx}" y="${t.by}">${fog?'?':t.g}</text>`)+`</g>`}
   svg.innerHTML=h;syncRun();
 }
-function renderRegions(){const T=G.terr;$('regions').innerHTML=[0,1,2,3].map(r=>{const all=T.filter(t=>t.reg===r),m=all.filter(t=>t.mine).length;return`<span class="${m===all.length?'done':''}" style="background:${REG_COL[r]}">${REG_NAME[r]} ${m}/${all.length}</span>`}).join('')}
+function renderRegions(){const T=G.terr.filter(t=>!t.blocked);$('regions').innerHTML=[0,1,2,3,4].map(r=>{const all=T.filter(t=>t.reg===r),m=all.filter(t=>t.mine).length;return all.length?`<span class="${m===all.length?'done':''}" style="background:${REG_COL[r]}">${rName(r)}${G.kind==='heart'&&r===HEART?' ×2':''} ${m}/${all.length}</span>`:''}).join('')}
 function renderGens(){const el=$('gens');if(!S.gens.length&&!S.orders.length){el.innerHTML='<span class="empty">No generals yet. Win maps to recruit them.</span>';return}
   el.innerHTML=S.gens.map((g,k)=>`<button class="gn" data-g="${k}">${gd(g.id).n}</button>`).join('')+S.orders.map((o,k)=>`<button class="gn or" data-o="${k}">${ORDERS.find(x=>x.id===o).n}</button>`).join('')}
 const PIPS={1:[[50,50]],2:[[28,28],[72,72]],3:[[28,28],[50,50],[72,72]],4:[[28,28],[72,28],[28,72],[72,72]],5:[[28,28],[72,28],[50,50],[28,72],[72,72]],6:[[28,25],[72,25],[28,50],[72,50],[28,75],[72,75]]};
@@ -702,8 +766,9 @@ function renderHand(){$('hand').innerHTML=G.hand.map((id,k)=>{const d=D(id);retu
 function updCalc(){const t=G.turn;JU.heat(t.heat*t.mul);$('bank').classList.toggle('ready',!ui.busy&&!!t.chain&&G.score+t.pts*t.heat*t.mul>=G.target);$('cp').textContent=Math.round(t.pts).toLocaleString();$('ch').textContent=(+(t.heat*t.mul).toFixed(1)).toLocaleString();$('chain').textContent=t.chain?'Chain '+t.chain:'';$('bankL').textContent=t.chain?'= '+Math.round(t.pts*t.heat*t.mul).toLocaleString():'score it'}
 // ---------- input ----------
 svg.addEventListener('click',e=>{const el=e.target.closest('[data-t],[data-b]');if(!el)return;if(MODE==='classic'){audio();clickC(+(el.dataset.t??el.dataset.b));return}if(ui.busy)return;audio();const id=+(el.dataset.t??el.dataset.b);const t=G.terr[id];
+  if(t.blocked){toast('Badlands: nobody can cross here');return}
   if(t.mine){toast(t.capital?'Your capital':'Yours');return}
-  if(!attackable(t)){toast('Too far. Attack a territory next to yours.');sfx('bad');return}
+  if(!attackable(t)){toast('Too far. Attack a territory next to yours'+(G.kind==='isles'?' or across a bridge':'')+'.');sfx('bad');return}
   if(!G.hand.length){toast('No dice left. Bank the turn.');return}
   attack(t)});
 $('hand').addEventListener('click',e=>{const b=e.target.closest('.die');if(!b||ui.busy)return;audio();const id=+b.dataset.d;ui.sel=ui.sel.includes(id)?ui.sel.filter(x=>x!==id):[...ui.sel,id];const d=D(id);if(d.ed)toast(DICE.find(x=>x.ed===d.ed).n+': '+DICE.find(x=>x.ed===d.ed).d);sfx('tick');render()});
@@ -729,21 +794,21 @@ async function attack(t){const air=ui.air;ui.busy=true;ui.sel=[];ui.air=false;re
   fightEl.hidden=true;
   if(g<=0){JU.take(src,t.id,PIECE[0],FOE,g0*(t.citadel?2:1)+G.turn.chain,false,4);await capture(t,g0)}else{JU.slam('Held off!','','red',.8);toast('Attack stalled. Garrison left: '+g);sfx('bad')}
   ui.busy=false;save();render();
-  if(G.terr.every(t=>t.mine)&&G.turn.chain)toast('Map conquered! Bank the turn.')}
+  if(allMine()&&G.turn.chain)toast('Map conquered! Bank the turn.')}
 async function capture(t,g0){const x=G.turn;comboN=0;t.mine=true;t.g=0;x.chain++;
   const steps=[];const pp=(10+6*g0+(S.lv.cap-1)*6)*(t.citadel?3:1);
   steps.push({t,f:()=>{x.pts+=pp},txt:'+'+pp,snd:'cap'});
   if(x.chain>1){steps.push({t,f:()=>{x.heat+=1},txt:'Chain +1 Heat',snd:'charm'});JU.slam(x.chain<8?['','','Double!','Triple!','Rampage!','Unstoppable!','Overrun!','Carnage!'][x.chain]:'Legendary!','Chain '+x.chain,'',.95)}
   for(const gg of S.gens){const d=gd(gg.id);if(d.cap)steps.push({t,gen:gg,f:()=>d.cap(t,x,g0)})}
-  const all=G.terr.filter(u=>u.reg===t.reg);
-  if(all.every(u=>u.mine)){const n=all.length,blocked=G.boss==='blockade';const rp=blocked?0:15*n+(S.lv.reg-1)*20,rh=blocked?0:2+Math.floor(n/2)+(S.lv.reg-1);
-    steps.push({t,f:()=>{x.pts+=rp;x.heat+=rh},txt:blocked?'Blockaded':REG_NAME[t.reg]+' taken! +'+rp+' +'+rh+' Heat',snd:'region',big:1});
+  const all=G.terr.filter(u=>u.reg===t.reg&&!u.blocked);
+  if(all.every(u=>u.mine)){const n=all.length,blocked=G.boss==='blockade';const hx=G.kind==='heart'&&t.reg===HEART?2:1,rp=blocked?0:(15*n+(S.lv.reg-1)*20)*hx,rh=blocked?0:(2+Math.floor(n/2)+(S.lv.reg-1))*hx;
+    steps.push({t,f:()=>{x.pts+=rp;x.heat+=rh},txt:blocked?'Blockaded':rName(t.reg)+' taken! +'+rp+' +'+rh+' Heat',snd:'region',big:1});
     for(const gg of S.gens){const d=gd(gg.id);if(d.reg&&!blocked)steps.push({t,gen:gg,f:()=>d.reg(t.reg,x,n,rp,rh)})}}
   renderMap();
-  for(const s of steps){const r=s.f();const txt=s.txt||r;if(!txt)continue;if(s.gen)flashGen(s.gen);fx(s.t,txt);sfx(s.snd||'charm');updCalc();JU.bump();if(s.big&&all.length)JU.region(all.map(u=>u.id),t.bx,t.by,REG_NAME[t.reg]+'!','Region taken');else TOY.ring(t.bx,t.by,16,.35,'#ffe34d');await wait(s.big?420:260)}
+  for(const s of steps){const r=s.f();const txt=s.txt||r;if(!txt)continue;if(s.gen)flashGen(s.gen);fx(s.t,txt);sfx(s.snd||'charm');updCalc();JU.bump();if(s.big&&all.length)JU.region(all.map(u=>u.id),t.bx,t.by,rName(t.reg)+'!','Region taken');else TOY.ring(t.bx,t.by,16,.35,'#ffe34d');await wait(s.big?420:260)}
 }
 async function bank(){if(ui.busy)return;audio();const x=G.turn;
-  if(!x.chain&&G.hand.length&&G.terr.some(t=>!t.mine)){if(!ui.confirmBank){ui.confirmBank=true;toast('No captures yet. Tap Bank again to end the turn anyway.');setTimeout(()=>ui.confirmBank=false,2500);return}}
+  if(!x.chain&&G.hand.length&&!allMine()){if(!ui.confirmBank){ui.confirmBank=true;toast('No captures yet. Tap Bank again to end the turn anyway.');setTimeout(()=>ui.confirmBank=false,2500);return}}
   ui.confirmBank=false;ui.busy=true;render();
   if(x.chain){for(const gg of S.gens){const d=gd(gg.id);if(d.bank){const r=d.bank(x,gg);if(r){flashGen(gg);fxc(r);sfx('charm');updCalc();await wait(260)}}}}
   for(const gg of S.gens)if(gd(gg.id).grow)gg.v=(gg.v||0)+1;
@@ -752,7 +817,7 @@ async function bank(){if(ui.busy)return;audio();const x=G.turn;
   G.score+=gain;S.total+=gain;S.best=Math.max(S.best,gain);G.turns--;G.spent=[];
   await wait(250);
   if(G.score>=G.target){$('bar').classList.add('goal');JU.slam('Target hit!','','',1.3);sfx('win');JU.party(9);await wait(TUT?300:1150);$('bar').classList.remove('goal');winMap()}
-  else if(G.turns<=0||G.terr.every(t=>t.mine)){JU.doom(G.terr.filter(t=>t.mine).map(t=>t.id));await wait(TUT?100:1100);lose()}
+  else if(G.turns<=0||allMine()){JU.doom(G.terr.filter(t=>t.mine).map(t=>t.id));await wait(TUT?100:1100);lose()}
   else{newTurn();if(has('iron'))0}
   ui.busy=false;save();render()}
 function countUp(a,b){let tk=0;return new Promise(res=>{const t0=performance.now(),Dd=Math.min(900,300+(b-a)/6);(function f(t){const k=Math.min(1,(t-t0)/Dd);$('score').textContent=Math.round(a+(b-a)*k*(2-k)).toLocaleString();if(t-tk>65){tk=t;sfx('count');const s=$('score');s.classList.toggle('tick')}$('meter').firstChild.style.width=Math.min(100,(a+(b-a)*k)/G.target*100)+'%';k<1?requestAnimationFrame(f):res()})(t0)})}
@@ -763,16 +828,16 @@ function flashGen(g){const k=S.gens.indexOf(g),el=$('gens').children[k];if(!el)r
 function shake(){JU.shake(.6)}
 let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2200)}
 // ---------- end of map, shop ----------
-function winMap(){if(TUT){TUT.won=true;return}const base=[3,4,5][S.round],left=G.turns,interest=Math.min(5,Math.floor(S.money/5)),extra=sumG('cash');const earned=base+left+interest+extra;S.money+=earned;
+function winMap(){if(TUT){TUT.won=true;return}const base=[3,4,5][S.round],left=G.turns,interest=Math.min(5,Math.floor(S.money/5)),extra=sumG('cash'),hard=G.hard?HARD_PAY:0;const earned=base+hard+left+interest+extra;S.money+=earned;
   const last=S.ante===8&&S.round===2;S.phase=last?'won':'shop';if(!last)S.shop=rollShop();save();
   modal(`<h2>${last?'Total victory!':'Map won'}</h2><p><b>${G.score.toLocaleString()}</b> of ${G.target.toLocaleString()}</p>
-  <p>Reward $${base} · turns left $${left} · interest $${interest}${extra?' · generals $'+extra:''}</p><p style="font-size:28px;font-weight:800">+$${earned}</p>
+  <p>Reward $${base}${hard?' · harder map $'+hard:''} · turns left $${left} · interest $${interest}${extra?' · generals $'+extra:''}</p><p style="font-size:28px;font-weight:800">+$${earned}</p>
   ${last?`<p>Best turn: ${S.best.toLocaleString()}. Total scored: ${S.total.toLocaleString()}.</p>`:''}
   <div class="row"><button class="btn main" id="mGo">${last?'New run':'Go to the war tent'}</button></div>`);
-  $('mGo').onclick=()=>{audio();if(last){newRun();closeModal()}else shopCard()}}
+  $('mGo').onclick=()=>{audio();if(last){newRun();pickCard()}else shopCard()}}
 function lose(){if(TUT){TUT.lost=true;return}S.phase='lost';save();sfx('lose');
   modal(`<h2>Defeated</h2><p>You scored ${G.score.toLocaleString()} of ${G.target.toLocaleString()} on Ante ${S.ante}, ${RN[S.round].toLowerCase()}.</p><p>Best turn: ${S.best.toLocaleString()}. Total scored: ${S.total.toLocaleString()}.</p>
-  <div class="row"><button class="btn main" id="mNew">New run</button></div>`);$('mNew').onclick=()=>{audio();newRun();closeModal()}}
+  <div class="row"><button class="btn main" id="mNew">New run</button></div>`);$('mNew').onclick=()=>{audio();newRun();pickCard()}}
 function rollShop(){const own=new Set(S.gens.map(g=>g.id));const pool=shuffle(GENS.filter(g=>!own.has(g.id)));return{items:[...pool.slice(0,2).map(g=>({k:'g',id:g.id})),{k:'o',id:pick(ORDERS).id},{k:'d',id:pick(DICE).id}],reroll:2}}
 const idef=it=>it.k==='g'?gd(it.id):it.k==='o'?ORDERS.find(o=>o.id===it.id):DICE.find(d=>d.id===it.id);
 function shopCard(){const sh=S.shop;
@@ -786,7 +851,7 @@ function shopCard(){const sh=S.shop;
   $('card').querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>buy(+b.dataset.b));
   $('card').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const g=S.gens[+b.dataset.s];S.money+=Math.floor(gd(g.id).$/2);S.gens.splice(+b.dataset.s,1);sfx('coin');save();shopCard()});
   $('mRe').onclick=()=>{if(S.money<sh.reroll)return;S.money-=sh.reroll;const r=sh.reroll+1;S.shop=rollShop();S.shop.reroll=r;sfx('deal');save();shopCard()};
-  $('mNext').onclick=()=>{audio();S.round++;if(S.round>2){S.round=0;S.ante++}S.shop=null;closeModal();startMap()}}
+  $('mNext').onclick=()=>{audio();S.round++;if(S.round>2){S.round=0;S.ante++}S.shop=null;closeModal();nextMap();if(S.phase==='pick')pickCard()}}
 function buy(k){const it=S.shop.items[k],d=idef(it);if(it.sold||S.money<d.$)return;
   if(it.k==='g'){if(S.gens.length>=5)return;S.gens.push({id:it.id,v:0})}else if(it.k==='o'){if(S.orders.length>=2)return;S.orders.push(it.id)}else S.dice.push({id:S.nid++,ed:d.ed});
   S.money-=d.$;it.sold=true;sfx('coin');save();shopCard()}
@@ -832,12 +897,14 @@ function menuCard(){modal(`<h1 class="lg"><svg class="logo" viewBox="0 0 518 164
   <li>Each capture adds points. Every extra capture in the same turn adds <b>Heat</b>. Taking a whole region adds a lot more.</li>
   <li>Press <b>Bank turn</b> to score points × Heat. Reach the target before your turns run out.</li>
   <li>Select dice and press <b>Redeploy</b> to swap them for others from your bag.</li>
+  <li>Before each normal map you choose between two. The harder one has a higher target and pays $${HARD_PAY} more.</li>
+  <li><b>Islands:</b> attack over the bridges. <b>Badlands:</b> brown rock is blocked. <b>Heartland:</b> the big middle region pays double.</li>
   <li>Win maps for money. Recruit generals, buy orders and special dice. Every third map is a boss. Beat Ante 8 to win.</li>
   </ul>
   </ul></details>
   `);
   $('card').querySelectorAll('[data-tc]').forEach(b=>b.onclick=()=>{audio();tutHome(b.dataset.tc)});
-  if($('mC'))$('mC').onclick=()=>{audio();closeModal();setMode('run');render();if(S.phase==='shop')shopCard()};$('mN').onclick=()=>{audio();setMode('run');newRun();closeModal()};
+  if($('mC'))$('mC').onclick=()=>{audio();closeModal();setMode('run');render();if(S.phase==='shop')shopCard();else if(S.phase==='pick')pickCard()};$('mN').onclick=()=>{audio();setMode('run');newRun();pickCard()};
   if($('mCC'))$('mCC').onclick=()=>{audio();closeModal();setMode('classic');renderC();if(!CL.busy)resumeC()};
   $('mStart').onclick=()=>{audio();closeModal();newClassic(SETUP.riv+1,MAPPICK)};
   [['sStart','start'],['sHaz','haz'],['sSeq','seq'],['sRiv','riv']].forEach(([id,k])=>$(id).onchange=e=>{SETUP[k]=+e.target.value;try{localStorage.setItem('ov_setup',JSON.stringify(SETUP))}catch(_){}});
@@ -887,6 +954,7 @@ TOY.pop=()=>sfx('fw');
 TOY.onView=(k,far)=>{svg.classList.toggle('far',!!far);let b=1;if(MODE==='classic'&&CL){b=CL.kind==='world'?Math.min(2.7,Math.max(1.75,11.5/(8.6*k))):CL.kind==='mega'?.92:1.08}else b=1.08;b=b.toFixed(2);if(JU.bs!==b){JU.bs=b;svg.style.setProperty('--bs',b)}};
 // what the board should show right now
 function syncRun(){const T=G.terr;const cur=ui.busy?-1:0;TOY.sync({key:'r'+G.own.join(''),cols:COLS,rows:ROWS,own:G.own,terr:T,U:1,kind:'small'},T.map(t=>{const fog=G.boss==='fog'&&!t.mine&&!t.adj.some(a=>T[a].mine);
+  if(t.blocked)return{c:'#8a7468',p:'#000',o:BLK,a:0};
   return{c:t.mine?TILE[0]:REGT[t.reg],p:t.mine?PIECE[0]:FOE,o:t.mine?0:1,a:t.mine?(t.capital?2:1):fog?0:t.g,hl:cur===0&&attackable(t)?1:0,dim:!t.mine&&!attackable(t),fort:t.capital?1:t.citadel&&!t.mine?2:0,wait:t.mine?330:0}}))}
 function syncClassic(tg){const T=CL.terr,M=CL.map;TOY.sync({key:CL.mapId,cols:M.cols,rows:M.rows,own:M.own,terr:T,U:M.kind==='world'?1.9:1,kind:M.kind},T.map(t=>t.blocked?{c:'#8a7468',p:'#000',o:BLK,a:0}:t.owner===NEU&&!RV.on?{c:t.reg<0?'#d8d3c6':REGT[t.reg%5],p:'#fff',o:NEU,a:0}:RV.on?{c:regTint(t.reg),p:'#fff',o:'R',a:0,hl:0,dim:t.reg<0}:{c:TILE[t.owner],p:PIECE[t.owner],o:t.owner,a:t.a,hl:t.id===CL.sel||t.id===CL.tgt?2:tg.has(t.id)?1:0,wait:JU.mw||0}));
   // the attack arrow
@@ -1371,7 +1439,7 @@ c:{n:'Classic conquest',s:'Learn to take a whole map from rival armies.',end:'St
   {t:()=>`Place your starting armies. Blue places after you. Stack them where you touch Blue. <b>${CL.reinf} left.</b>`,free:1,ok:()=>CL.phase!=='place0'},
   {t:()=>!CL.players[CL.cur].human?'Blue is playing. Watch where its armies go.':CL.pend?'Move most armies forward, unless the territory behind is still in danger.':CL.phase==='reinforce'?(findSet(CL.players[0].cards)?'You have a set. Tap <b>Cards</b> for more armies before you place.':`Take every territory to win. Put your ${CL.reinf} armies next to a weak target.`):
      CL.phase==='attack'?(CL.captured?'You have earned a card. Go on only where you outnumber them.':'Attack where you outnumber them. One capture earns a card.'):'Bring armies from the back to the front, then end your turn.',free:1,war:1,ok:()=>TUT.won}]}]},
-r:{n:'Roguelike run',s:'Learn to score big with Heat, regions and generals.',end:'Start a real run from the menu when you are ready: 8 antes of 3 maps, and every third map is a boss.',L:[
+r:{n:'Roguelike run',s:'Learn to score big with Heat, regions and generals.',end:'Start a real run from the menu when you are ready: 8 antes of 3 maps, and every third map is a boss. Before the other maps you choose between two: the harder one pays more.',L:[
  {n:'Capture and bank',d:'Take a territory and score it',hide:['gens','regions'],setup:()=>tRun({cap:'D',g:{A:1,B:2,C:1,E:3,F:1,G:1,H:1,I:2,J:1,K:1,L:1},target:80}),
   learn:'Captures give points. Nothing counts until you bank the turn.',steps:[
   tSay('You hold the <b>crown</b>. Reach the <b>Target</b> score before your <b>Turns</b> run out. There is no rival here, only garrisons to beat.'),
@@ -1488,7 +1556,7 @@ function boot(d){let s=d&&d.S?d:null;if(!s){try{s=JSON.parse(localStorage.getIte
   try{CL=d&&d.CL?d.CL:JSON.parse(localStorage.getItem('ov_classic')||'null');if(CL&&!CL.map)CL=null;MODE=(d&&d.MODE)||localStorage.getItem('ov_mode')||'run'}catch(e){}
   if(MODE==='classic'&&CL){if(s&&s.S&&s.G){S=s.S;G=s.G}else newRun();CL.busy=false;setMode('classic');renderC();if(CL.over)menuCard();else resumeC();return}
   MODE='run';setMode('run');
-  if(s&&s.S&&s.G){S=s.S;G=s.G;ui.busy=false;render();if(S.phase==='shop')shopCard();else if(S.phase==='lost')lose();else if(S.phase==='won')menuCard()}
+  if(s&&s.S&&s.G){S=s.S;G=s.G;ui.busy=false;render();if(S.phase==='shop')shopCard();else if(S.phase==='pick')pickCard();else if(S.phase==='lost')lose();else if(S.phase==='won')menuCard()}
   else{newRun();menuCard()}}
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??null);
 window.__toy=TOY;window.__ju=JU;window.__ov={get S(){return S},get G(){return G},get CL(){return CL},get busy(){return ui.busy},get TUT(){return TUT}};
